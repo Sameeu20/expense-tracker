@@ -1,6 +1,6 @@
 import "server-only";
 import type { TokenResponse } from "@expense-tracker/api-client";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 
 /**
  * Tokens live in httpOnly cookies set by the Next.js server, so browser JavaScript never sees them.
@@ -10,15 +10,26 @@ export const ACCESS_COOKIE = "et_at";
 export const REFRESH_COOKIE = "et_rt";
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
 
-const base = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  path: "/",
-};
+/**
+ * Secure cookies are only stored over https (Safari also refuses them on http://localhost), so the flag
+ * follows the request: COOKIE_SECURE=true|false forces it, otherwise it is on when the request (or the
+ * proxy in front of us, via x-forwarded-proto) used https.
+ */
+async function cookieOptions() {
+  const forced = process.env.COOKIE_SECURE;
+  let secure: boolean;
+  if (forced === "true" || forced === "false") {
+    secure = forced === "true";
+  } else {
+    const proto = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim();
+    secure = proto === "https";
+  }
+  return { httpOnly: true, sameSite: "lax" as const, secure, path: "/" };
+}
 
 export async function saveSession(tokens: TokenResponse) {
   const jar = await cookies();
+  const base = await cookieOptions();
   jar.set(ACCESS_COOKIE, tokens.accessToken, { ...base, maxAge: Math.max(tokens.expiresIn - 30, 30) });
   jar.set(REFRESH_COOKIE, tokens.refreshToken, { ...base, maxAge: REFRESH_MAX_AGE });
 }
