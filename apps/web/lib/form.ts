@@ -23,6 +23,13 @@ const FIELD_LABELS: Record<string, string> = {
   baseCurrency: "Currency",
   timeZone: "Time zone",
   monthStartDay: "Month start day",
+  amount: "Amount",
+  occurredOn: "Date",
+  merchant: "Merchant",
+  note: "Note",
+  name: "Name",
+  pattern: "Text to match",
+  colour: "Colour",
 };
 
 /** Turns an API error into form state, keeping per-field messages. */

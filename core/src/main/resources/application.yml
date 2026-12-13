@@ -26,7 +26,9 @@ spring:
 
 server:
   port: ${PORT:8080}
-  forward-headers-strategy: framework
+  # Tomcat RemoteIpValve: X-Forwarded-For is trusted only from internal proxy addresses, so clients cannot
+  # spoof their IP to dodge the auth rate limit.
+  forward-headers-strategy: native
 
 management:
   endpoints:

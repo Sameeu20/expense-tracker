@@ -65,6 +65,7 @@ class AuthService {
         }
         Instant now = clock.instant();
         User user = users.save(new User(normalized, passwordEncoder.encode(password), displayName.trim(), now));
+        events.publishEvent(new UserRegistered(user.getId()));
         sendVerification(user, now);
         return issueTokens(user, UUID.randomUUID(), userAgent, now);
     }
