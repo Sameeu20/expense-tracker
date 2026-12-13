@@ -156,6 +156,20 @@ class AuthService {
         refreshTokens.revokeAllForUser(userId, now);
     }
 
+    /**
+     * Deletes the account and, through ON DELETE CASCADE, every row that belongs to it. Access tokens already
+     * issued stop working within 15 minutes; the user no longer exists for any request made with them.
+     */
+    @Transactional
+    void deleteAccount(UUID userId, String password) {
+        User user = requireUser(userId);
+        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "The password is not correct.");
+        }
+        users.delete(user);
+        users.flush();
+    }
+
     @Transactional(readOnly = true)
     ProfileResponse profile(UUID userId) {
         return ProfileResponse.of(requireUser(userId));

@@ -42,6 +42,9 @@ final class AuthDtos {
                     message = "must be between 10 and 128 characters") String newPassword) {
     }
 
+    record DeleteAccountRequest(@NotBlank String password) {
+    }
+
     record ChangePasswordRequest(
             @NotBlank String currentPassword,
             @NotBlank @Size(min = PASSWORD_MIN, max = PASSWORD_MAX,

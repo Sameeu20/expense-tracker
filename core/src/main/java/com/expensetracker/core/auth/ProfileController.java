@@ -43,6 +43,13 @@ class ProfileController {
         auth.changePassword(userId(jwt), request.currentPassword(), request.newPassword());
     }
 
+    /** Permanently deletes the account and all of its data. Asks for the password again. */
+    @PostMapping("/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AuthDtos.DeleteAccountRequest request) {
+        auth.deleteAccount(userId(jwt), request.password());
+    }
+
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendVerification(@AuthenticationPrincipal Jwt jwt) {

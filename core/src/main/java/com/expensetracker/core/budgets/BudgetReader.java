@@ -40,6 +40,18 @@ public class BudgetReader {
                 Currency.getInstance(b.getCurrency()), period.start(), period.end()));
     }
 
+    /** The budget month containing {@code day}, and the {@code count - 1} before it, oldest first. */
+    @Transactional(readOnly = true)
+    public List<PeriodRange> periodsEndingWith(UUID userId, LocalDate day, int count) {
+        BudgetPeriod period = BudgetPeriod.containing(day, users.settings(userId).monthStartDay());
+        java.util.LinkedList<PeriodRange> result = new java.util.LinkedList<>();
+        for (int i = 0; i < count; i++) {
+            result.addFirst(new PeriodRange(period.start(), period.end()));
+            period = period.previous();
+        }
+        return List.copyOf(result);
+    }
+
     /** Users who have an overall budget, so a streak to keep. */
     @Transactional(readOnly = true)
     public List<UUID> usersWithOverallBudget() {

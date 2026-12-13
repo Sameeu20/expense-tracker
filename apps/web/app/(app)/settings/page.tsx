@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ChangePasswordForm, ProfileForm } from "@/components/settings-forms";
+import { ChangePasswordForm, DeleteAccountForm, ProfileForm } from "@/components/settings-forms";
 import { requireUser } from "@/lib/current-user";
 
 export const metadata: Metadata = { title: "Settings · Expense Tracker" };
@@ -17,6 +17,15 @@ export default async function SettingsPage() {
       <section className="card">
         <h2>Password</h2>
         <ChangePasswordForm />
+      </section>
+      <section className="card">
+        <h2>Your data</h2>
+        <p>Download every transaction as a CSV file that opens in Excel or Google Sheets.</p>
+        <p><a className="button button-secondary" href="/export/transactions.csv" download>Export transactions (CSV)</a></p>
+      </section>
+      <section className="card danger-zone">
+        <h2>Delete account</h2>
+        <DeleteAccountForm />
       </section>
     </>
   );

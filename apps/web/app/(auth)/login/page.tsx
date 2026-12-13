@@ -4,7 +4,7 @@ import { safeNext } from "@/lib/current-user";
 
 export const metadata: Metadata = { title: "Sign in · Expense Tracker" };
 
-type Search = Promise<{ next?: string; reset?: string; passwordChanged?: string }>;
+type Search = Promise<{ next?: string; reset?: string; passwordChanged?: string; deleted?: string }>;
 
 export default async function LoginPage({ searchParams }: { searchParams: Search }) {
   const params = await searchParams;
@@ -12,7 +12,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
     ? "Password updated. Sign in with your new password."
     : params.passwordChanged
       ? "Password changed. Please sign in again."
-      : null;
+      : params.deleted
+        ? "Your account and all of its data have been deleted."
+        : null;
   return (
     <>
       <h1>Sign in</h1>
