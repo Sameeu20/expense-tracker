@@ -182,3 +182,55 @@ def scanned() -> bytes:
     c.rect(50, 50, 300, 300, fill=1)
     c.save()
     return buf.getvalue()
+
+
+def icici_style() -> bytes:
+    """ICICI net-banking layout: column lines only around the header, rows split by horizontal lines alone,
+    a serial number before the date (15.11.2026), remarks wrapped over several lines with the first line printed
+    above the date, no opening balance, a 'November 15, 2026 - December 14, 2026' period, and narrations that
+    name other banks."""
+    c, buf = _new()
+    c.setFont("Helvetica", 7)
+    c.drawString(60, HEIGHT - 50, "Statement of Transactions in Account no. 000101234567 in INR for the period "
+                                  "November 15, 2026 - December 14, 2026")
+    c.drawString(400, HEIGHT - 62, "Your Base Branch: ICICI BANK LIMITED, MG ROAD")
+    xs = [19, 49, 119, 189, 390, 456, 522, 574]
+    top = HEIGHT - 210
+    c.setLineWidth(0.5)
+    c.line(xs[0], top, xs[-1], top)
+    c.line(xs[0], top - 30, xs[-1], top - 30)
+    for x in xs:
+        c.line(x, top, x, top - 30)
+    heads = [("S No.",), ("Transaction", "Date"), ("Cheque Number",), ("Transaction Remarks",),
+             ("Withdrawal", "Amount (INR)"), ("Deposit", "Amount (INR)"), ("Balance", "(INR)")]
+    for x, lines in zip(xs, heads):
+        for i, text in enumerate(lines):
+            c.drawString(x + 3, top - 12 - 9 * i, text)
+    rows = [
+        ("1", "15.11.2026", ["SWIGGY INS", "UPI/SWIGGY INS/XXecom@icici/Paid via S/ICICI", "Bank/631990000001/SMY1"],
+         "722.00", "", "39,143.41"),
+        ("2", "16.11.2026", ["INDIAN RAI", "UPI/Indian Rai/XX2.ir@sbi/Pay/State Bank/670950000002"],
+         "1,240.00", "", "37,903.41"),
+        ("3", "18.11.2026", ["EarlySalar", "UPI/EarlySalar/XX.rzp@rxairte/AIRTEL PAY/669203"],
+         "2,000.00", "", "35,903.41"),
+        ("4", "20.11.2026", ["RFNDIndian", "UPI/RFNDIndian/XX2.ir@sbi/Pay/State Bank/670990000004"],
+         "", "1,180.00", "37,083.41"),
+        ("5", "25.11.2026", ["Self", "BIL/INFT/FKO7300005/CC BillPay-0004/Self"], "5,000.00", "", "32,083.41"),
+    ]
+    y = top - 30
+    for sno, day, remarks, wd, dep, bal in rows:
+        height = 10 * (len(remarks) + 1)
+        mid = y - height / 2
+        c.drawString(xs[0] + 11, mid, sno)
+        c.drawString(xs[1] + 12, mid, day)
+        for i, text in enumerate(remarks):
+            c.drawString(xs[3] + 3, mid + 5 - 10 * i, text)
+        if wd:
+            c.drawRightString(xs[5] - 4, mid, wd)
+        if dep:
+            c.drawRightString(xs[6] - 4, mid, dep)
+        c.drawRightString(xs[7] - 4, mid, bal)
+        y -= height
+        c.line(xs[0], y, xs[-1], y)
+    c.save()
+    return buf.getvalue()

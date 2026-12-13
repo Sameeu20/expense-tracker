@@ -2,7 +2,7 @@
 
 from .config import settings
 from .models import ParsedTransaction, StatementChecks, StatementResult
-from .pdf_text import StatementError, read_lines
+from .pdf_text import StatementError, read_document
 from .rules import merchant_name, payment_method, suggest_category
 from .statement_parser import parse_statement
 
@@ -10,7 +10,8 @@ from .statement_parser import parse_statement
 def read_statement(data: bytes, password: str | None, categories: list[str]) -> StatementResult:
     if len(data) > settings.max_pdf_bytes:
         raise StatementError("FILE_TOO_LARGE", "Statements up to 15 MB are supported.")
-    parsed = parse_statement(read_lines(data, password, settings.max_pages))
+    document = read_document(data, password, settings.max_pages)
+    parsed = parse_statement(document.lines, document.tables)
 
     transactions: list[ParsedTransaction] = []
     for row in parsed.rows:
