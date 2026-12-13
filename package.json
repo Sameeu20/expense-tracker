@@ -1,0 +1,15 @@
+{
+  "name": "expense-tracker",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "api:generate": "pnpm --filter @expense-tracker/api-client generate"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.14"
+  }
+}
