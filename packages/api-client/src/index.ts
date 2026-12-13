@@ -259,6 +259,38 @@ export interface Progress {
   recentXp: { reason: string; amount: number; day: string; createdAt: string }[];
 }
 
+export interface CategorySpend {
+  /** `null` for uncategorized spending. */
+  id: string | null;
+  name: string;
+  colour: string | null;
+  spent: string;
+  spentMinor: number;
+  sharePercent: number;
+  children: CategorySpend[];
+}
+
+/** Spending in a date range. Transfers (for example credit card bills) count as neither spent nor received. */
+export interface ReportSummary {
+  from: string;
+  to: string;
+  currency: string;
+  spent: string;
+  spentMinor: number;
+  received: string;
+  receivedMinor: number;
+  transactionCount: number;
+  categories: CategorySpend[];
+  /** One entry per day up to today. */
+  daily: { day: string; spent: string; spentMinor: number }[];
+  topMerchants: { merchant: string; spent: string; spentMinor: number; count: number }[];
+}
+
+export interface MonthlyReport {
+  currency: string;
+  months: { start: string; end: string; spent: string; spentMinor: number; received: string; receivedMinor: number }[];
+}
+
 function queryString(query: object) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -351,6 +383,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       changePassword: (currentPassword: string, newPassword: string) =>
         request<void>("POST", "/api/v1/me/password", { currentPassword, newPassword }),
       resendVerification: () => request<void>("POST", "/api/v1/me/resend-verification"),
+      /** Permanently deletes the account and all of its data. */
+      deleteAccount: (password: string) => request<void>("POST", "/api/v1/me/delete", { password }),
     },
 
     categories: {
@@ -389,6 +423,13 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     },
 
     progress: () => request<Progress>("GET", "/api/v1/progress"),
+
+    reports: {
+      /** Defaults to the current budget month. */
+      summary: (from?: string, to?: string) =>
+        request<ReportSummary>("GET", `/api/v1/reports/summary${queryString({ from, to })}`),
+      monthly: (months = 6) => request<MonthlyReport>("GET", `/api/v1/reports/monthly?months=${months}`),
+    },
 
     notifications: {
       list: (unreadOnly = false) =>

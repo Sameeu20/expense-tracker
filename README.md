@@ -73,6 +73,11 @@ pnpm typecheck && pnpm build
 
 Phase 1 (web MVP): M0 foundation, M1 auth, M2 transactions and categories, M3 budgets, M4 daily streak and XP, M5 dashboard.
 
+Phase 1 is complete with M5: dashboard (streak, month vs budget, daily chart, top categories, recent
+transactions), `/reports` (by category, day by day, top merchants, last 6 months), CSV export
+(`GET /api/v1/transactions/export.csv`, also from Settings and Reports) and account deletion
+(`POST /api/v1/me/delete`, password required; everything is removed through `ON DELETE CASCADE`).
+
 ### How the streak works (M4)
 
 - With an overall budget, each day gets an allowance at the start of the day: what is left of the month's budget

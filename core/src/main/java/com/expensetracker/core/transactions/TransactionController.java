@@ -34,10 +34,12 @@ class TransactionController {
 
     private final TransactionService service;
     private final CategoryDirectory categories;
+    private final TransactionExport export;
 
-    TransactionController(TransactionService service, CategoryDirectory categories) {
+    TransactionController(TransactionService service, CategoryDirectory categories, TransactionExport export) {
         this.service = service;
         this.categories = categories;
+        this.export = export;
     }
 
     /**
@@ -69,6 +71,20 @@ class TransactionController {
         TransactionFilter filter = new TransactionFilter(userId, from, to, categoryIds, uncategorized, direction,
                 paymentMethod, q, minor(minAmount), minor(maxAmount));
         return service.list(filter, page, size, sort);
+    }
+
+    /** All transactions (or those between {@code from} and {@code to}) as a CSV download. */
+    @GetMapping(value = "/export.csv", produces = "text/csv")
+    void exportCsv(@AuthenticationPrincipal Jwt jwt,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        response.setContentType("text/csv; charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"transactions.csv\"");
+        response.setHeader("Cache-Control", "no-store");
+        // A byte order mark so Excel reads ₹ and other non-ASCII text as UTF-8.
+        response.getWriter().write('\uFEFF');
+        export.writeCsv(CurrentUser.id(jwt), from, to, response.getWriter());
     }
 
     @GetMapping("/{id}")

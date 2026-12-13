@@ -91,6 +91,14 @@ public class ApiClient {
         return new Response(entity.getStatusCode(), entity.getBody() == null ? Map.of() : entity.getBody());
     }
 
+    /** GET for endpoints that answer with plain text, such as CSV. */
+    public String getText(String path, String accessToken) {
+        return client.get().uri(path)
+                .header("Authorization", "Bearer " + accessToken)
+                .retrieve()
+                .body(String.class);
+    }
+
     /** GET for endpoints that answer with a JSON array. */
     public List<Map<String, Object>> getList(String path, String accessToken) {
         return client.get().uri(path)

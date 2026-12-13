@@ -2,7 +2,7 @@
 
 import type { Profile } from "@expense-tracker/api-client";
 import { useActionState } from "react";
-import { changePasswordAction, resendVerificationAction, updateProfileAction } from "@/lib/actions";
+import { changePasswordAction, resendVerificationAction, updateProfileAction, deleteAccountAction } from "@/lib/actions";
 import { initialFormState } from "@/lib/form";
 import { Field, FormMessage, SubmitButton } from "./form-parts";
 
@@ -34,6 +34,26 @@ export function ProfileForm({ user }: { user: Profile }) {
         defaultValue={user.monthStartDay} hint="Use your salary day, for example 1 or 25 (1 to 28)."
         error={state.fields?.monthStartDay} />
       <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
+    </form>
+  );
+}
+
+export function DeleteAccountForm() {
+  const [state, action] = useActionState(deleteAccountAction, initialFormState);
+  return (
+    <form action={action} className="form" noValidate>
+      <FormMessage state={state} />
+      <p>
+        This permanently deletes your account, transactions, categories, budgets, streak and XP. It can&apos;t be
+        undone, so export your transactions first if you want to keep them.
+      </p>
+      <div className="row">
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required
+          error={state.fields?.password} />
+        <Field label="Type DELETE to confirm" name="confirm" autoComplete="off" required
+          error={state.fields?.confirm} />
+      </div>
+      <button type="submit" className="button button-danger">Delete my account</button>
     </form>
   );
 }

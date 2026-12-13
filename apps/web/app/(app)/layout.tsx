@@ -30,6 +30,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Link href="/transactions">Transactions</Link>
           <Link href="/budgets">Budgets</Link>
           <Link href="/progress">Progress</Link>
+          <Link href="/reports">Reports</Link>
           <Link href="/categories">Categories</Link>
           <AlertsLink />
           <Link href="/settings">Settings</Link>

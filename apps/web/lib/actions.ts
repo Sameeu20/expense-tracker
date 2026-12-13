@@ -113,3 +113,19 @@ export async function resendVerificationAction(_: FormState): Promise<FormState>
   }
   return { success: "Verification email sent." };
 }
+
+export async function deleteAccountAction(_: FormState, formData: FormData): Promise<FormState> {
+  if (field(formData, "confirm") !== "DELETE") {
+    return { error: "Type DELETE to confirm.", fields: { confirm: "Type DELETE in capitals." } };
+  }
+  const { accessToken } = await readSession();
+  if (!accessToken) redirect("/auth/refresh?next=/settings");
+  try {
+    await api(accessToken).me.deleteAccount(field(formData, "password"));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) redirect("/auth/refresh?next=/settings");
+    return toFormState(error);
+  }
+  await clearSession();
+  redirect("/login?deleted=1");
+}

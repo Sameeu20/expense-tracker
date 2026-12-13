@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BudgetBar } from "@/components/budget-bar";
+import { CategoryBreakdown, DailySpendChart } from "@/components/charts";
 import { ResendVerification } from "@/components/settings-forms";
 import { StreakCard } from "@/components/streak-card";
+import { TransactionRow } from "@/components/transaction-row";
 import { api } from "@/lib/api";
 import { requireUser } from "@/lib/current-user";
 import { formatMoney } from "@/lib/format";
@@ -13,8 +15,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { user, accessToken } = await requireUser("/");
   const { welcome } = await searchParams;
   const client = api(accessToken);
-  const [overview, progress] = await Promise.all([client.budgets.overview(), client.progress()]);
+  const [overview, progress, summary, recent] = await Promise.all([
+    client.budgets.overview(),
+    client.progress(),
+    client.reports.summary(),
+    client.transactions.list({ size: 5 }),
+  ]);
   const overall = overview.overall;
+  const isNew = recent.totalItems === 0;
 
   return (
     <>
@@ -26,6 +34,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             Please verify <strong>{user.email}</strong>. We sent you a link when you signed up.
           </p>
           <ResendVerification />
+        </section>
+      )}
+
+      {isNew && (
+        <section className="card">
+          <h2>Get started</h2>
+          <ol>
+            <li><Link href="/budgets">Set a monthly budget</Link> to get a daily allowance and start your streak.</li>
+            <li><Link href="/transactions/new">Add your first transaction</Link>.</li>
+            <li>Set up <Link href="/categories">merchant rules</Link> so expenses categorize themselves.</li>
+          </ol>
         </section>
       )}
 
@@ -54,23 +73,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </>
         ) : (
           <p>
-            You&apos;ve spent <strong>{formatMoney(overview.totalSpent, overview.currency)}</strong> so far.{" "}
+            You&apos;ve spent <strong>{formatMoney(summary.spent, summary.currency)}</strong> so far.{" "}
             <Link href="/budgets">Set a monthly budget</Link> to get a daily allowance and alerts.
           </p>
         )}
+        {summary.spentMinor > 0 && <DailySpendChart daily={summary.daily} currency={summary.currency} />}
       </section>
 
-      <section className="card">
-        <h2>Get started</h2>
-        <p>
-          <Link href="/transactions/new">Add a transaction</Link>, set up{" "}
-          <Link href="/categories">merchant rules</Link> so expenses categorize themselves, and{" "}
-          <Link href="/budgets">set budgets</Link>.
-        </p>
-        <p className="muted">
-          Your budget month starts on day {user.monthStartDay}. Change it in <Link href="/settings">settings</Link>.
-        </p>
-      </section>
+      <div className="dashboard-grid">
+        <section className="card">
+          <h2>Top categories</h2>
+          <CategoryBreakdown categories={summary.categories} currency={summary.currency} limit={4} />
+          <p className="small"><Link href="/reports">All reports</Link></p>
+        </section>
+        <section className="card">
+          <h2>Recent transactions</h2>
+          {recent.items.length === 0 ? (
+            <p className="muted">Nothing yet. <Link href="/transactions/new">Add a transaction</Link>.</p>
+          ) : (
+            <ul className="txn-list compact">
+              {recent.items.map((t) => <li key={t.id}><TransactionRow t={t} /></li>)}
+            </ul>
+          )}
+          <p className="small"><Link href="/transactions">All transactions</Link></p>
+        </section>
+      </div>
     </>
   );
 }
