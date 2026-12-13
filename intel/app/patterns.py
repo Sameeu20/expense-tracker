@@ -135,13 +135,18 @@ def _insights(result: PatternsResult, days: int) -> list[Insight]:
         insights.append(Insight(kind="habit", title="Weekends cost the most",
                                 detail=f"{result.weekend_share:.0%} of your spending happens on Saturdays and "
                                        f"Sundays, which are only 2 of 7 days."))
-    if result.top_merchants and result.total_spent_minor:
-        top = result.top_merchants[0]
-        share = top.total_minor / result.total_spent_minor
+    # The top merchant habit is about discretionary spending, so fixed payments like rent are skipped.
+    regular = {r.merchant.lower() for r in result.recurring if not r.likely_subscription and r.cadence != "weekly"}
+    habits = [m for m in result.top_merchants if m.merchant.lower() not in regular]
+    fixed = sum(m.total_minor for m in result.top_merchants if m.merchant.lower() in regular)
+    flexible = result.total_spent_minor - fixed
+    if habits and flexible > 0:
+        top = habits[0]
+        share = top.total_minor / flexible
         if share >= 0.15 and top.count >= 3:
             insights.append(Insight(kind="habit", title=f"{top.merchant} is your top merchant",
                                     detail=f"{top.count} payments, {_rupees(top.total_minor)} in total, which is "
-                                           f"{share:.0%} of everything you spent."))
+                                           f"{share:.0%} of your spending outside fixed bills like rent."))
     if result.spike_days:
         insights.append(Insight(kind="warning", title=f"{len(result.spike_days)} unusually expensive "
                                                       f"day{'s' if len(result.spike_days) != 1 else ''}",
@@ -180,7 +185,15 @@ def find_patterns(request: PatternsRequest) -> PatternsResult:
             merchants[name].append(t.amount_minor)
         categories[t.category or UNCATEGORISED] += t.amount_minor
 
-    # A spike is a day above the usual day by three typical deviations, and at least ₹2,000.
+    # A spike is a day above the usual day by three typical deviations, and at least ₹2,000. Known recurring
+    # payments such as rent are expected, so they don't count towards a spike.
+    recurring = _recurring(debits, period_to)
+    expected = {r.merchant.lower() for r in recurring}
+    unplanned: Counter[date] = Counter()
+    for t in debits:
+        if (name := _merchant_key(t)) is None or name.lower() not in expected:
+            unplanned[t.occurred_on] += t.amount_minor
+    by_day = unplanned
     daily = [by_day.get(period_from + timedelta(days=i), 0) for i in range(days)]
     spikes: list[date] = []
     if days >= 14 and spent:
@@ -197,7 +210,7 @@ def find_patterns(request: PatternsRequest) -> PatternsResult:
         average_daily_spend_minor=int(spent / days),
         weekend_share=round((by_weekday[5] + by_weekday[6]) / spent, 3) if spent else None,
         busiest_weekday=WEEKDAYS[max(by_weekday, key=by_weekday.get)] if by_weekday else None,
-        recurring=_recurring(debits, period_to),
+        recurring=recurring,
         top_merchants=sorted((MerchantTotal(merchant=m, total_minor=sum(v), count=len(v))
                               for m, v in merchants.items()), key=lambda m: m.total_minor, reverse=True)[:10],
         categories=[CategoryTotal(category=c, total_minor=v, share=round(v / spent, 3))

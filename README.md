@@ -103,6 +103,12 @@ See the design doc for phases 2 to 4.
   suggested from keyword rules, only from the categories the user has.
 - **Patterns** (`POST /v1/patterns`): recurring payments and likely subscriptions, top merchants, category
   changes over the last 30 days, weekend share, unusually expensive days, and short insights built from those numbers.
+- **In the app:** Import (`/import`) uploads a PDF to the core API (`POST /api/v1/imports`), which sends it to
+  the intel service and keeps the rows for review. Rows that match an existing transaction (same day, direction
+  and amount) start unticked; the user's own merchant rules win over the suggested category. Confirming
+  (`POST /api/v1/imports/{id}/confirm`) adds the ticked rows as transactions with source `IMPORT`, which updates
+  budgets and the streak. Reviews that are never finished are deleted after 7 days.
+  Insights (`/insights`, `GET /api/v1/insights?months=3`) runs the pattern finder over the user's transactions.
 - **Not yet:** scanned statements (pictures of pages) return `SCANNED_PDF`.
 - PDFs are only held in memory for the request and are never written to disk. Calls need the
   `X-Internal-Token` header (`INTEL_INTERNAL_TOKEN`); only the core API should reach this service.

@@ -97,4 +97,27 @@ public class SpendingReader {
         }
         return result;
     }
+
+    /** One transaction, for pattern finding. */
+    public record Line(LocalDate day, boolean debit, long amountMinor, String merchant, UUID categoryId) {
+    }
+
+    /** Active transactions between two dates inclusive, oldest first, at most {@code limit}. */
+    @Transactional(readOnly = true)
+    public List<Line> lines(UUID userId, Currency currency, LocalDate from, LocalDate to, int limit) {
+        return entityManager.createQuery("""
+                select t.occurredOn, t.direction, t.amountMinor, t.merchant, t.categoryId from Transaction t
+                where t.userId = :userId and t.deletedAt is null and t.currency = :currency
+                  and t.occurredOn between :from and :to
+                order by t.occurredOn""", Tuple.class)
+                .setParameter("userId", userId)
+                .setParameter("currency", currency.getCurrencyCode())
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .setMaxResults(limit)
+                .getResultList().stream()
+                .map(row -> new Line(row.get(0, LocalDate.class), row.get(1) == Transaction.Direction.DEBIT,
+                        row.get(2, Long.class), row.get(3, String.class), row.get(4, UUID.class)))
+                .toList();
+    }
 }

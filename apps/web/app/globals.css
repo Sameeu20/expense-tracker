@@ -1542,3 +1542,149 @@ select option {
 .container .form > .actions .button {
   align-self: flex-start;
 }
+
+/* Period links that look like the segmented control */
+.segmented a {
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.segmented a.active {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+/* Statement import */
+.import-item {
+  color: inherit;
+  text-decoration: none;
+}
+
+.import-summary .chip-row {
+  margin-bottom: 16px;
+}
+
+.chip.check-ok {
+  color: var(--success);
+  border-color: currentColor;
+}
+
+.chip.check-warn {
+  color: var(--warn);
+  border-color: currentColor;
+}
+
+.import-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 16px;
+  margin: 0;
+}
+
+.import-figures dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.import-figures dd {
+  margin: 4px 0 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.import-rows {
+  list-style: none;
+  margin: 12px 0 20px;
+  padding: 0;
+}
+
+.import-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 14px 4px;
+  border-top: 1px solid var(--border);
+}
+
+.import-row.unticked .import-main {
+  opacity: 0.5;
+}
+
+.import-row.flagged {
+  border-left: 3px solid var(--warn);
+  padding-left: 10px;
+}
+
+.import-tick input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--lime);
+}
+
+.import-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.import-desc {
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.import-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-edit input,
+.import-edit select {
+  min-width: 0;
+  width: 200px;
+  max-width: 100%;
+  padding: 8px 12px;
+}
+
+/* Insights */
+.insight-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.insight h2 {
+  margin: 6px 0;
+  font-size: 1.1rem;
+}
+
+.insight p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.insight-warning .eyebrow {
+  color: var(--warn);
+}
+
+.insight-saving_tip .eyebrow {
+  color: var(--lime);
+}
+
+.insight-habit .eyebrow {
+  color: var(--violet);
+}
+
+.insight-positive .eyebrow {
+  color: var(--success);
+}

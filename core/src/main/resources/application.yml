@@ -20,6 +20,10 @@ spring:
 
   # Email goes over SMTP only when SPRING_MAIL_HOST is set (docker compose points it at Mailpit);
   # without it, emails are written to the log.
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
   mvc:
     problemdetails:
       enabled: true
@@ -55,6 +59,10 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
   mail:
     from: ${MAIL_FROM:Expense Tracker <no-reply@expense-tracker.local>}
+  intel:
+    # The Python intel service that reads statement PDFs. Only this API calls it, with a shared token.
+    base-url: ${INTEL_BASE_URL:http://localhost:8090}
+    token: ${INTEL_INTERNAL_TOKEN:local-intel-token-change-me}
   rate-limit:
     auth-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:20}
   auth:

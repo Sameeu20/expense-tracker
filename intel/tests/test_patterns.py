@@ -19,6 +19,8 @@ def sample() -> list[PatternTransaction]:
         txns.append(debit(day, "Blue Tokai", 180, "Cafes & snacks"))  # coffee every day
         if day.weekday() == 6:
             txns.append(debit(day, "Milkbasket", 120, "Groceries"))  # every Sunday
+        if day.day == 3:
+            txns.append(debit(day, "Rahul Sharma", 25_000, "Rent"))  # rent: big, but expected
         if day.day == 5:
             txns.append(debit(day, "Netflix", 649, "Subscriptions"))
             txns.append(debit(day, "Spotify", 119, "Subscriptions"))
@@ -48,14 +50,15 @@ def test_totals_spikes_and_insights():
 
     assert (result.period_from, result.period_to) == (START, END)
     assert result.total_received_minor == 85_000_00
-    assert result.top_merchants[0].merchant == "Blue Tokai"
-    assert result.categories[0].category == "Cafes & snacks"
+    assert result.top_merchants[0].merchant == "Rahul Sharma"
+    assert result.categories[0].category == "Rent"
     assert result.spike_days == [date(2026, 11, 14)]
     titles = [i.title for i in result.insights]
     assert "2 subscriptions found" in titles
-    assert "Blue Tokai is your top merchant" in titles
+    assert "Blue Tokai is your top merchant" in titles  # rent is bigger, but it's a fixed payment
+    assert recurring_names(result) >= {"Rahul Sharma", "Netflix"}
     assert "1 unusually expensive day" in titles
-    assert "You spent less than you earned" in titles
+    assert "You spent less than you earned" not in titles  # three rents against one salary
 
 
 def test_overdue_payments_are_not_reported_as_recurring():
@@ -67,3 +70,7 @@ def test_overdue_payments_are_not_reported_as_recurring():
 def test_empty_input():
     result = find_patterns(PatternsRequest(transactions=[]))
     assert result.total_spent_minor == 0 and result.insights == []
+
+
+def recurring_names(result):
+    return {r.merchant for r in result.recurring}
