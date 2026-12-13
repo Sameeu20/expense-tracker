@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 
-from .pdf_text import Line, StatementError, Word
+from .pdf_text import Line, StatementError, Table, Word
 
 MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], start=1)}
@@ -54,6 +54,9 @@ BANKS = [
     (re.compile(r"\bfederal\s*bank\b", re.I), "Federal Bank"),
 ]
 ACCOUNT = re.compile(r"(?:a/?c|account)\s*(?:no\.?|number|#)?\s*[:\-]?\s*([Xx*\d][Xx*\d \-]{5,24}\d)", re.I)
+LONG_DATE = re.compile(r"^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$")
+PERIOD_LONG = re.compile(
+    r"([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})\s*(?:-|to|till)\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4})", re.I)
 PERIOD = re.compile(r"(?:from|period|statement\s*(?:for|period))\s*:?\s*(.{6,12}?)\s*(?:to|till|-)\s*:?\s*(.{6,12}?)(?:\s|$)",
                     re.I)
 
@@ -70,6 +73,9 @@ def parse_date_text(text: str) -> date | None:
             return date(_year(m.group(3)), int(m.group(2)), int(m.group(1)))
         if (m := NAMED_DATE.match(text)) and m.group(2).lower() in MONTHS:
             return date(_year(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))
+        if (m := LONG_DATE.match(text)) and m.group(1).lower()[:3] in MONTHS:
+            month = MONTHS.get(m.group(1).lower()[:4]) or MONTHS[m.group(1).lower()[:3]]
+            return date(int(m.group(3)), month, int(m.group(2)))
     except ValueError:
         return None
     return None
@@ -140,6 +146,7 @@ class RawRow:
     balance_minor: int | None = None
     confidence: float = 1.0
     issues: list[str] = field(default_factory=list)
+    cols: "Columns | None" = None
 
     @property
     def description(self) -> str:
@@ -325,7 +332,12 @@ def _summary_balances(lines: list[Line]) -> tuple[int | None, int | None]:
 
 def _metadata(lines: list[Line]) -> tuple[str | None, str | None, date | None, date | None]:
     head = "\n".join(line.text for line in lines[:60])
-    bank = next((name for pattern, name in BANKS if pattern.search(head)), None)
+    # The bank's own name is printed above the transactions; narrations below name other banks.
+    first_row = next((i for i, line in enumerate(lines[:60]) if date_at(line.words, 0) or
+                      (len(line.words) > 1 and line.words[0].text.isdigit() and date_at(line.words, 1))), 60)
+    top = "\n".join(line.text for line in lines[:first_row])
+    bank = next((name for pattern, name in BANKS if pattern.search(top)), None) or \
+        next((name for pattern, name in BANKS if pattern.search(head)), None)
     account = None
     if m := ACCOUNT.search(head):
         digits = re.sub(r"[^0-9Xx*]", "", m.group(1))
@@ -333,6 +345,11 @@ def _metadata(lines: list[Line]) -> tuple[str | None, str | None, date | None, d
             account = "XXXX" + digits[-4:]
     period_from = period_to = None
     for line in lines[:60]:
+        if m := PERIOD_LONG.search(line.text):
+            a, b = parse_date_text(m.group(1)), parse_date_text(m.group(2))
+            if a and b and a <= b:
+                period_from, period_to = a, b
+                break
         if m := PERIOD.search(line.text):
             a, b = parse_date_text(m.group(1).replace(" ", "-")), parse_date_text(m.group(2).replace(" ", "-"))
             if a and b and a <= b:
@@ -341,7 +358,127 @@ def _metadata(lines: list[Line]) -> tuple[str | None, str | None, date | None, d
     return bank, account, period_from, period_to
 
 
-def parse_statement(lines: list[Line]) -> ParsedStatement:
+# Ruled tables -----------------------------------------------------------------------------------------------
+# Synthetic column positions: a table cell already tells us which column a number is in.
+TABLE_COLUMNS = Columns(debit=100.0, credit=200.0, balance=300.0)
+TABLE_AMOUNT_COLUMNS = Columns(amount=150.0, balance=300.0)
+
+
+@dataclass
+class _TableLayout:
+    width: int
+    date: int
+    description: int | None
+    debit: int | None = None
+    credit: int | None = None
+    amount: int | None = None
+    balance: int | None = None
+    marker: int | None = None  # a separate "Dr/Cr" column next to a single amount column
+
+
+def _cell(row: tuple[str | None, ...], i: int | None) -> str:
+    if i is None or i >= len(row) or row[i] is None:
+        return ""
+    return row[i].strip()
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("\n", " ")).strip().lower()
+
+
+def _table_layout(row: tuple[str | None, ...]) -> _TableLayout | None:
+    """Recognises a header row such as 'S No. | Transaction Date | Cheque Number | Remarks | Withdrawal | Deposit |
+    Balance' and remembers which column holds what."""
+    heads = [_flat(c or "") for c in row]
+    date = value_date = description = debit = credit = amount = balance = marker = None
+    for i, h in enumerate(heads):
+        if not h:
+            continue
+        if "date" in h:
+            if "value" in h:
+                value_date = i if value_date is None else value_date
+            elif date is None:
+                date = i
+        elif any(k in h for k in ("narration", "description", "particulars", "remarks", "details")):
+            description = description if description is not None else i
+        elif "balance" in h:
+            balance = i
+        elif any(k in h for k in ("withdrawal", "debit")) or h in ("dr", "paid out"):
+            debit = i
+        elif any(k in h for k in ("deposit", "credit")) or h in ("cr", "paid in"):
+            credit = i
+        elif "amount" in h or h == "amt":
+            amount = i
+        elif h in ("dr/cr", "cr/dr", "type", "dr / cr"):
+            marker = i
+    date = date if date is not None else value_date
+    if date is None or (balance is None and debit is None and amount is None):
+        return None
+    return _TableLayout(len(row), date, description, debit, credit, amount, balance, marker)
+
+
+def _cell_amount(text: str, center: float, marker: str | None = None) -> Amount | None:
+    """The number in an amount cell. Text from a long narration can spill into the cell on another line, so each
+    line is tried on its own."""
+    for line in [text.replace(" ", "")] + text.split("\n"):
+        line = line.replace("\n", "").replace(" ", "")
+        if line and (m := AMOUNT.match(line)):
+            found = (m.group(3) or marker or "").upper() or None
+            return Amount(to_minor(m.group(2)) * (-1 if m.group(1) else 1), center, found)
+    return None
+
+
+def _cell_date(text: str) -> date | None:
+    first = text.split("\n")[0].strip()
+    if d := parse_date_text(first):
+        return d
+    words = tuple(Word(t, 0, 0) for t in first.replace(",", " ").split())
+    found = date_at(words, 0)
+    return found[0] if found else None
+
+
+def parse_tables(tables: list[Table]) -> tuple[list[RawRow], int | None]:
+    """Rows from ruled tables, and an opening balance if the table has an opening row. Tables after the first
+    often repeat the header on each page; when they don't, the last header seen is reused."""
+    rows: list[RawRow] = []
+    opening: int | None = None
+    layout: _TableLayout | None = None
+    for table in tables:
+        for raw in table.rows:
+            if (found := _table_layout(raw)) is not None:
+                layout = found
+                continue
+            if layout is None or len(raw) != layout.width:
+                continue
+            when = _cell_date(_cell(raw, layout.date))
+            description = _cell(raw, layout.description)
+            flat = " ".join(description.split())
+            if when is None:
+                if OPENING.search(" ".join(c or "" for c in raw)) and layout.balance is not None:
+                    if (a := _cell_amount(_cell(raw, layout.balance), 300.0)) is not None and opening is None:
+                        opening = _signed_balance(a)
+                continue
+            marker = _cell(raw, layout.marker).upper().strip(".") or None
+            amounts = [a for a in (
+                _cell_amount(_cell(raw, layout.debit), 100.0),
+                _cell_amount(_cell(raw, layout.credit), 200.0),
+                _cell_amount(_cell(raw, layout.amount), 150.0, marker if marker in ("CR", "DR") else None),
+                _cell_amount(_cell(raw, layout.balance), 300.0),
+            ) if a is not None]
+            if OPENING.search(flat):
+                if amounts and opening is None:
+                    opening = _signed_balance(amounts[-1])
+                continue
+            if CLOSING.search(flat) or not any(a.center != 300.0 for a in amounts):
+                continue
+            # A narration wrapped inside its cell: join the pieces with spaces.
+            rows.append(RawRow(when, flat.split(" ") if flat else [], amounts, table.page))
+            rows[-1].cols = TABLE_AMOUNT_COLUMNS if layout.amount is not None and layout.debit is None \
+                else TABLE_COLUMNS
+    return rows, opening
+
+
+def parse_statement(lines: list[Line], tables: list[Table] | None = None) -> ParsedStatement:
     if not lines:
         raise StatementError("NO_TRANSACTIONS", "We couldn't find any text in this PDF.")
     bank, account, period_from, period_to = _metadata(lines)
@@ -349,6 +486,12 @@ def parse_statement(lines: list[Line]) -> ParsedStatement:
 
     rows: list[RawRow] = []
     cols_by_row: list[Columns | None] = []
+    table_rows, table_opening = parse_tables(tables or [])
+    if table_rows:
+        rows = table_rows
+        cols_by_row = [r.cols for r in table_rows]
+        opening = opening if opening is not None else table_opening
+        lines = []  # the table already has every row; don't read them twice from the text
     cols: Columns | None = None
     current: RawRow | None = None
     for line in lines:

@@ -101,3 +101,26 @@ def test_not_a_pdf():
     with pytest.raises(StatementError) as error:
         read_statement(b"hello, not a pdf", None, CATEGORIES)
     assert error.value.code == "NOT_A_PDF"
+
+
+def test_icici_style_ruled_table_with_rows_split_by_lines_only():
+    categories = CATEGORIES + ["Flights & trains", "EMI & loans", "Credit card bill", "Between my accounts",
+                               "Mobile recharge"]
+    result = read_statement(pdf_factory.icici_style(), None, categories)
+
+    assert result.bank == "ICICI Bank"  # not HDFC or SBI, which only appear in narrations
+    assert result.account_masked == "XXXX4567"
+    assert (result.period_from, result.period_to) == (date(2026, 11, 15), date(2026, 12, 14))
+    assert result.opening_balance_minor == 39_865_41  # worked out from the first row
+    assert result.closing_balance_minor == 32_083_41
+    assert result.checks.reconciled is True
+    assert [(t.occurred_on.day, t.direction, t.amount_minor, t.merchant, t.suggested_category)
+            for t in result.transactions] == [
+        (15, "DEBIT", 722_00, "Swiggy", "Food delivery"),
+        (16, "DEBIT", 1_240_00, "IRCTC", "Flights & trains"),
+        (18, "DEBIT", 2_000_00, "EarlySalary", "EMI & loans"),  # not "Mobile recharge" from AIRTEL PAY
+        (20, "CREDIT", 1_180_00, "IRCTC", "Refunds & cashback"),
+        (25, "DEBIT", 5_000_00, "Credit card bill", "Credit card bill"),
+    ]
+    # The remarks' first line sits above the date line in the PDF; it still belongs to this row.
+    assert result.transactions[0].description.startswith("SWIGGY INS UPI/SWIGGY INS/")
