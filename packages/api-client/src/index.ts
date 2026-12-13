@@ -302,6 +302,85 @@ function queryString(query: object) {
   return text ? `?${text}` : "";
 }
 
+export type ImportStatus = "PENDING" | "CONFIRMED" | "DISCARDED";
+
+export interface ImportRow {
+  id: string;
+  occurredOn: string;
+  description: string;
+  merchant: string | null;
+  direction: Direction;
+  amount: string;
+  amountMinor: number;
+  balance: string | null;
+  paymentMethod: PaymentMethod;
+  category: { id: string; name: string; colour: string } | null;
+  /** 0 to 1; below 0.9 the row needs a look. */
+  confidence: number;
+  issues: string[];
+  /** Matches a transaction that already exists, so it starts unticked. */
+  duplicate: boolean;
+  included: boolean;
+}
+
+export interface StatementImport {
+  id: string;
+  status: ImportStatus;
+  fileName: string | null;
+  bank: string | null;
+  accountMasked: string | null;
+  currency: string;
+  periodFrom: string | null;
+  periodTo: string | null;
+  openingBalance: string | null;
+  closingBalance: string | null;
+  totalDebits: string;
+  totalCredits: string;
+  reconciled: boolean | null;
+  warnings: string[];
+  counts: { rows: number; included: number; duplicates: number; needsReview: number };
+  importedCount: number;
+  createdAt: string;
+  confirmedAt: string | null;
+  rows: ImportRow[];
+}
+
+export interface ImportRowDecision {
+  id: string;
+  include?: boolean;
+  categoryId?: string;
+  clearCategory?: boolean;
+  merchant?: string;
+}
+
+/** Spending patterns from the intel service. Field names are snake_case and amounts are in paise. */
+export interface Insights {
+  currency: string;
+  period_from: string | null;
+  period_to: string | null;
+  total_spent_minor: number;
+  total_received_minor: number;
+  average_daily_spend_minor: number;
+  weekend_share: number | null;
+  busiest_weekday: string | null;
+  recurring: {
+    merchant: string;
+    cadence: "weekly" | "monthly" | "quarterly" | "yearly";
+    typical_amount_minor: number;
+    occurrences: number;
+    last_date: string;
+    next_expected: string;
+    monthly_cost_minor: number;
+    likely_subscription: boolean;
+  }[];
+  top_merchants: { merchant: string; total_minor: number; count: number }[];
+  categories: { category: string; total_minor: number; share: number }[];
+  category_changes: { category: string; previous_minor: number; current_minor: number; change_pct: number | null }[];
+  largest_expenses: { occurred_on: string; merchant: string | null; amount_minor: number; category: string | null }[];
+  spike_days: string[];
+  insights: { kind: "warning" | "saving_tip" | "habit" | "positive"; title: string; detail: string }[];
+}
+
 /** An RFC 9457 problem response from the API, with its stable `code`. */
 export class ApiError extends Error {
   constructor(
@@ -327,7 +406,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Accept: "application/json" };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    const multipart = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
     if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;
 
     let response: Response;
@@ -336,7 +416,7 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
         ...options.init,
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body),
       });
     } catch {
       throw new ApiError(0, "NETWORK_ERROR", "Could not reach the server. Please try again.");
@@ -438,6 +518,16 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       markRead: (id: string) => request<void>("POST", `/api/v1/notifications/${id}/read`),
       markAllRead: () => request<void>("POST", "/api/v1/notifications/read-all"),
     },
+    imports: {
+      /** `form` holds `file` (the PDF) and optionally `password`. */
+      upload: (form: FormData) => request<StatementImport>("POST", "/api/v1/imports", form),
+      list: () => request<StatementImport[]>("GET", "/api/v1/imports"),
+      get: (id: string) => request<StatementImport>("GET", `/api/v1/imports/${id}`),
+      confirm: (id: string, rows: ImportRowDecision[]) =>
+        request<{ id: string; imported: number; skipped: number }>("POST", `/api/v1/imports/${id}/confirm`, { rows }),
+      discard: (id: string) => request<void>("DELETE", `/api/v1/imports/${id}`),
+    },
+    insights: (months = 3) => request<Insights>("GET", `/api/v1/insights?months=${months}`),
   };
 }
 

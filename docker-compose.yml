@@ -47,6 +47,8 @@ services:
       WEB_BASE_URL: http://localhost:3000
       # Local only. Production needs its own random secret of 32+ bytes.
       JWT_SECRET: local-docker-secret-change-me-0123456789
+      INTEL_BASE_URL: http://intel:8090
+      INTEL_INTERNAL_TOKEN: local-intel-token-change-me
     ports:
       - "8080:8080"
     depends_on:
@@ -55,6 +57,8 @@ services:
       redis:
         condition: service_healthy
       mailpit:
+        condition: service_started
+      intel:
         condition: service_started
 
   # Reads statement PDFs and finds spending patterns. Only the core API calls it.

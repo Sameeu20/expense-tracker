@@ -128,4 +128,24 @@ public class ApiClient {
                 .toEntity(MAP);
         return new Response(entity.getStatusCode(), entity.getBody() == null ? Map.of() : entity.getBody());
     }
+
+    /** Multipart upload of one file as {@code file}, plus plain form fields. */
+    public Response upload(String path, String fileName, byte[] content, Map<String, String> fields,
+            String accessToken) {
+        var form = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+        form.add("file", new org.springframework.core.io.ByteArrayResource(content) {
+            @Override
+            public String getFilename() {
+                return fileName;
+            }
+        });
+        fields.forEach(form::add);
+        var entity = client.post().uri(path)
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .header("Authorization", "Bearer " + accessToken)
+                .body(form)
+                .retrieve()
+                .toEntity(MAP);
+        return new Response(entity.getStatusCode(), entity.getBody() == null ? Map.of() : entity.getBody());
+    }
 }
