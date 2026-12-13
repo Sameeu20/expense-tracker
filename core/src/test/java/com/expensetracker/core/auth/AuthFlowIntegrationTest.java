@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.expensetracker.core.support.ApiClient;
 import com.expensetracker.core.support.ApiClient.Response;
-import com.expensetracker.core.support.IntegrationTest;
+import com.expensetracker.core.support.IntegrationTestBase;
 import com.expensetracker.core.support.TestInfrastructure.RecordingMailer;
 import java.util.Map;
 import java.util.UUID;
@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-@IntegrationTest
-class AuthFlowIntegrationTest {
+class AuthFlowIntegrationTest extends IntegrationTestBase {
 
     private static final String PASSWORD = "correct horse battery";
 

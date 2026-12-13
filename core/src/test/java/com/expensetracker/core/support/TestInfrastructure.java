@@ -6,7 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.springframework.test.context.DynamicPropertyRegistrar;
+import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -30,24 +30,25 @@ public class TestInfrastructure {
         }
     }
 
-    @Bean
-    DynamicPropertyRegistrar infrastructureProperties() {
-        return registry -> {
-            if (useExternalServers()) {
-                registry.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
-                registry.add("spring.datasource.username", () -> env("TEST_DB_USER", "expense"));
-                registry.add("spring.datasource.password", () -> env("TEST_DB_PASSWORD", "expense"));
-                registry.add("spring.data.redis.host", () -> env("TEST_REDIS_HOST", "localhost"));
-                registry.add("spring.data.redis.port", () -> "6379");
-            } else {
-                startContainers();
-                registry.add("spring.datasource.url", postgres::getJdbcUrl);
-                registry.add("spring.datasource.username", postgres::getUsername);
-                registry.add("spring.datasource.password", postgres::getPassword);
-                registry.add("spring.data.redis.host", redis::getHost);
-                registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
-            }
-        };
+    /**
+     * Registered through {@code @DynamicPropertySource} on {@link IntegrationTestBase}, not a bean, because beans
+     * such as the rate-limit filter's Redis connection are created before a registrar bean would run.
+     */
+    static void registerProperties(DynamicPropertyRegistry registry) {
+        if (useExternalServers()) {
+            registry.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
+            registry.add("spring.datasource.username", () -> env("TEST_DB_USER", "expense"));
+            registry.add("spring.datasource.password", () -> env("TEST_DB_PASSWORD", "expense"));
+            registry.add("spring.data.redis.host", () -> env("TEST_REDIS_HOST", "localhost"));
+            registry.add("spring.data.redis.port", () -> env("TEST_REDIS_PORT", "6379"));
+        } else {
+            startContainers();
+            registry.add("spring.datasource.url", postgres::getJdbcUrl);
+            registry.add("spring.datasource.username", postgres::getUsername);
+            registry.add("spring.datasource.password", postgres::getPassword);
+            registry.add("spring.data.redis.host", redis::getHost);
+            registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
+        }
     }
 
     @Bean

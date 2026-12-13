@@ -58,7 +58,7 @@ Without Docker Compose, emails such as verification links are written to the cor
 (cd core && ./mvnw verify)   # unit tests, module-boundary check, API integration tests (need Docker)
 
 # No Docker? Point the integration tests at a local PostgreSQL and Redis instead:
-TEST_DB_URL=jdbc:postgresql://localhost:5432/expense_test (cd core && ./mvnw verify)
+TEST_DB_URL=jdbc:postgresql://localhost:5432/expense_test TEST_REDIS_PORT=6379 (cd core && ./mvnw verify)
 pnpm typecheck && pnpm build
 ```
 
