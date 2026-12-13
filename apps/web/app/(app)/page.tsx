@@ -26,7 +26,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <h1>{welcome ? `Welcome, ${user.displayName}!` : `Hi, ${user.displayName}`}</h1>
+      <header className="page-hero">
+        <div>
+          <p className="eyebrow">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", timeZone: user.timeZone })}</p>
+          <h1>{welcome ? `Welcome, ${user.displayName}!` : `Hey ${user.displayName}`} <span aria-hidden="true">👋</span></h1>
+        </div>
+        <Link href="/transactions/new" className="button hide-mobile">+ Add expense</Link>
+      </header>
 
       {!user.emailVerified && (
         <section className="card notice" aria-label="Email verification">
@@ -48,15 +54,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </section>
       )}
 
+      <div className="hero-grid">
       <StreakCard progress={progress} showLink />
 
-      <section className="card">
+      <section className="card month-card">
         <h2>This month</h2>
         {overall ? (
           <>
-            <p className="budget-figures">
+            <p className="budget-figures big">
               <strong>{formatMoney(overall.spent, overall.currency)}</strong>
-              <span className="muted"> of {formatMoney(overall.amount, overall.currency)} budget</span>
+              <span className="muted"> of {formatMoney(overall.amount, overall.currency)}</span>
             </p>
             <BudgetBar budget={overall} showPace />
             <p>
@@ -68,7 +75,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ) : (
                 <>You&apos;ve used your whole budget this month.</>
               )}{" "}
-              <Link href="/budgets">See budgets</Link>
+              <Link href="/budgets" className="arrow-link">See budgets</Link>
             </p>
           </>
         ) : (
@@ -77,14 +84,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Link href="/budgets">Set a monthly budget</Link> to get a daily allowance and alerts.
           </p>
         )}
-        {summary.spentMinor > 0 && <DailySpendChart daily={summary.daily} currency={summary.currency} />}
       </section>
+      </div>
+
+      {summary.spentMinor > 0 && (
+        <section className="card">
+          <h2>Spending per day</h2>
+          <DailySpendChart daily={summary.daily} currency={summary.currency} />
+        </section>
+      )}
 
       <div className="dashboard-grid">
         <section className="card">
           <h2>Top categories</h2>
           <CategoryBreakdown categories={summary.categories} currency={summary.currency} limit={4} />
-          <p className="small"><Link href="/reports">All reports</Link></p>
+          <p className="small"><Link href="/reports" className="arrow-link">All reports</Link></p>
         </section>
         <section className="card">
           <h2>Recent transactions</h2>
@@ -95,7 +109,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               {recent.items.map((t) => <li key={t.id}><TransactionRow t={t} /></li>)}
             </ul>
           )}
-          <p className="small"><Link href="/transactions">All transactions</Link></p>
+          <p className="small"><Link href="/transactions" className="arrow-link">All transactions</Link></p>
         </section>
       </div>
     </>
