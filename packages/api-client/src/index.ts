@@ -158,6 +158,76 @@ export interface TransactionQuery {
   sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
 }
 
+export type BudgetStatus = "ON_TRACK" | "NEAR_LIMIT" | "OVER";
+
+/** One budget in one period. Decimal strings for display, `*Minor` twins (paise) for arithmetic. */
+export interface BudgetProgress {
+  id: string;
+  /** `null` for the overall budget. */
+  category: { id: string; parentId: string | null; name: string; colour: string | null; archived: boolean } | null;
+  currency: string;
+  amount: string;
+  amountMinor: number;
+  spent: string;
+  spentMinor: number;
+  /** Negative when over budget. */
+  remaining: string;
+  remainingMinor: number;
+  percentUsed: number;
+  /** What can still be spent per remaining day, today included. */
+  dailyAllowance: string;
+  dailyAllowanceMinor: number;
+  /** Spending on a straight line through the period, up to today. */
+  expectedByToday: string;
+  status: BudgetStatus;
+  alertThresholds: number[];
+}
+
+export interface BudgetPeriodInfo {
+  start: string;
+  end: string;
+  days: number;
+  daysLeft: number;
+  current: boolean;
+  previousStart: string;
+  nextStart: string;
+}
+
+export interface BudgetOverview {
+  period: BudgetPeriodInfo;
+  currency: string;
+  overall: BudgetProgress | null;
+  categories: BudgetProgress[];
+  totalSpent: string;
+  totalSpentMinor: number;
+  /** Spending in categories without a category budget. */
+  unbudgetedSpent: string;
+  unbudgetedSpentMinor: number;
+}
+
+export interface CreateBudgetRequest {
+  /** Omit or `null` for the overall budget. */
+  categoryId?: string | null;
+  amount: string;
+  /** Percentages, default [50, 80, 100]. */
+  alertThresholds?: number[];
+}
+
+export interface UpdateBudgetRequest {
+  amount: string;
+  alertThresholds?: number[];
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
 function queryString(query: object) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -277,6 +347,22 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       restore: (id: string) => request<Transaction>("POST", `/api/v1/transactions/${id}/restore`),
       applyRules: (onlyUncategorized = true) =>
         request<{ updated: number }>("POST", `/api/v1/transactions/apply-rules?onlyUncategorized=${onlyUncategorized}`),
+    },
+
+    budgets: {
+      /** Progress for the period containing `date` (YYYY-MM-DD), default today. */
+      overview: (date?: string) => request<BudgetOverview>("GET", `/api/v1/budgets${queryString({ date })}`),
+      create: (body: CreateBudgetRequest) => request<BudgetProgress>("POST", "/api/v1/budgets", body),
+      update: (id: string, body: UpdateBudgetRequest) => request<BudgetProgress>("PUT", `/api/v1/budgets/${id}`, body),
+      delete: (id: string) => request<void>("DELETE", `/api/v1/budgets/${id}`),
+    },
+
+    notifications: {
+      list: (unreadOnly = false) =>
+        request<AppNotification[]>("GET", `/api/v1/notifications${queryString({ unreadOnly: unreadOnly || undefined })}`),
+      unreadCount: () => request<{ count: number }>("GET", "/api/v1/notifications/unread-count"),
+      markRead: (id: string) => request<void>("POST", `/api/v1/notifications/${id}/read`),
+      markAllRead: () => request<void>("POST", "/api/v1/notifications/read-all"),
     },
   };
 }
