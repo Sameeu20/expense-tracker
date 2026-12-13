@@ -25,6 +25,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -42,13 +45,15 @@ class TransactionService {
     private final CategoryDirectory categories;
     private final EntityManager entityManager;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     TransactionService(TransactionRepository transactions, CategoryDirectory categories, EntityManager entityManager,
-            Clock clock) {
+            Clock clock, ApplicationEventPublisher events) {
         this.transactions = transactions;
         this.categories = categories;
         this.entityManager = entityManager;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -56,13 +61,16 @@ class TransactionService {
         Transaction transaction = new Transaction(userId, Transaction.Source.MANUAL, clock.instant());
         fill(transaction, userId, request);
         transactions.save(transaction);
+        changed(userId, Set.of(transaction.getOccurredOn()));
         return toResponse(userId, transaction);
     }
 
     @Transactional
     TransactionResponse update(UUID userId, UUID id, TransactionRequest request) {
         Transaction transaction = requireActive(userId, id);
+        LocalDate before = transaction.getOccurredOn();
         fill(transaction, userId, request);
+        changed(userId, new HashSet<>(java.util.Arrays.asList(before, transaction.getOccurredOn())));
         return toResponse(userId, transaction);
     }
 
@@ -74,7 +82,9 @@ class TransactionService {
     /** Soft delete, so the client can offer undo and past days can be re-evaluated for streaks later. */
     @Transactional
     void delete(UUID userId, UUID id) {
-        requireActive(userId, id).delete(clock.instant());
+        Transaction transaction = requireActive(userId, id);
+        transaction.delete(clock.instant());
+        changed(userId, Set.of(transaction.getOccurredOn()));
     }
 
     @Transactional
@@ -82,6 +92,7 @@ class TransactionService {
         Transaction transaction = transactions.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new NotFoundException("Transaction"));
         transaction.restore(clock.instant());
+        changed(userId, Set.of(transaction.getOccurredOn()));
         return toResponse(userId, transaction);
     }
 
@@ -103,20 +114,30 @@ class TransactionService {
     int applyRules(UUID userId, boolean onlyUncategorized) {
         CategoryDirectory.RuleMatcher matcher = categories.matcher(userId);
         Instant now = clock.instant();
+        Set<LocalDate> dates = new HashSet<>();
         int updated = 0;
         for (Transaction t : transactions.findForRules(userId, onlyUncategorized)) {
             UUID suggested = matcher.match(t.getMerchant(), t.getNote()).orElse(null);
             if (suggested != null && !suggested.equals(t.getCategoryId())) {
                 t.categorize(suggested, now);
+                dates.add(t.getOccurredOn());
                 updated++;
             }
+        }
+        if (!dates.isEmpty()) {
+            changed(userId, dates);
         }
         return updated;
     }
 
+    /** No change event: a merge moves budgets and transactions together, so totals per budget stay the same. */
     @Transactional
     int moveCategory(UUID userId, UUID sourceId, UUID targetId) {
         return transactions.moveCategory(userId, sourceId, targetId, clock.instant());
+    }
+
+    private void changed(UUID userId, Set<LocalDate> dates) {
+        events.publishEvent(new TransactionsChanged(userId, Set.copyOf(dates)));
     }
 
     private void fill(Transaction transaction, UUID userId, TransactionRequest request) {
