@@ -57,6 +57,15 @@ services:
       mailpit:
         condition: service_started
 
+  # Reads statement PDFs and finds spending patterns. Only the core API calls it.
+  intel:
+    build: ./intel
+    environment:
+      # Local only. Production needs its own random token, shared with the core API.
+      INTEL_INTERNAL_TOKEN: local-intel-token-change-me
+    ports:
+      - "8090:8090"   # http://localhost:8090/docs
+
   web:
     build:
       context: .

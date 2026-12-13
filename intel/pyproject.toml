@@ -1,0 +1,27 @@
+[project]
+name = "expense-tracker-intel"
+version = "0.1.0"
+description = "Reads bank statement PDFs and finds spending patterns, with plain rules and statistics (no AI)."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.8",
+  "pypdf>=5.0",
+  "pdfplumber>=0.11",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "reportlab>=4", "httpx>=0.27"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

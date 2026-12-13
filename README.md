@@ -12,12 +12,13 @@ Design: [requirements and system architecture](https://claude.ai/artifact/81mJ43
 | `core/` | Core API: Spring Boot 4 modular monolith (auth, transactions, budgets, gamification) |
 | `apps/web/` | Web app: Next.js 16 |
 | `packages/api-client/` | Typed TypeScript client for the core API, shared by web and (later) mobile |
-| `intel/` | Python service for PDF parsing, ML categorization and AI (phase 2) |
-| `docker-compose.yml` | Local PostgreSQL 17, Redis, core API and web app |
+| `intel/` | Python service (FastAPI) that reads bank statement PDFs and finds spending patterns, with rules and statistics, no AI |
+| `docker-compose.yml` | Local PostgreSQL 17, Redis, Mailpit, core API, intel service and web app |
 
 ## Prerequisites
 
 - Java 21+
+- Python 3.12+ (for the intel service, outside Docker)
 - Node.js 22+ and pnpm 10 (`corepack enable`)
 - Docker (for PostgreSQL, Redis and the integration tests)
 
@@ -60,6 +61,7 @@ Without Docker Compose, emails such as verification links are written to the cor
 # No Docker? Point the integration tests at a local PostgreSQL and Redis instead:
 TEST_DB_URL=jdbc:postgresql://localhost:5432/expense_test TEST_REDIS_PORT=6379 (cd core && ./mvnw verify)
 pnpm typecheck && pnpm build
+(cd intel && pip install -e ".[dev]" && pytest -q)
 ```
 
 ## Conventions
@@ -87,3 +89,20 @@ transactions), `/reports` (by category, day by day, top merchants, last 6 months
 - Every 7-day streak earns 50 XP and a freeze (hold at most 2); a freeze is used automatically on an over day.
 - XP: 10 per under-budget day, 30 for the first budget. Level n needs 100 × (n − 1)^1.5 XP.
 See the design doc for phases 2 to 4.
+
+### Statement reading (phase 2, intel service)
+
+`intel/` reads text-based PDF statements from Indian banks with plain code; no AI model is involved yet.
+
+- **Reading:** pdfplumber gives every word with its position. The table header gives the column positions
+  (withdrawal, deposit, balance or a single amount column with Dr/Cr). Rows start with a date; wrapped narration
+  lines are joined; reference and value-date columns are left out. Password-protected PDFs are supported.
+- **Checking:** each row's amount and direction are confirmed against the running balance, and the statement
+  must reconcile (opening + credits - debits = closing). Rows that don't add up are flagged for review.
+- **Labelling:** merchant names are cleaned from UPI, card, NEFT and IMPS narrations, and categories are
+  suggested from keyword rules, only from the categories the user has.
+- **Patterns** (`POST /v1/patterns`): recurring payments and likely subscriptions, top merchants, category
+  changes over the last 30 days, weekend share, unusually expensive days, and short insights built from those numbers.
+- **Not yet:** scanned statements (pictures of pages) return `SCANNED_PDF`.
+- PDFs are only held in memory for the request and are never written to disk. Calls need the
+  `X-Internal-Token` header (`INTEL_INTERNAL_TOKEN`); only the core API should reach this service.
