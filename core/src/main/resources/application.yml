@@ -18,8 +18,15 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+  # Email goes over SMTP only when SPRING_MAIL_HOST is set (docker compose points it at Mailpit);
+  # without it, emails are written to the log.
+  mvc:
+    problemdetails:
+      enabled: true
+
 server:
   port: ${PORT:8080}
+  forward-headers-strategy: framework
 
 management:
   endpoints:
@@ -44,3 +51,16 @@ app:
     time-zone: Asia/Kolkata
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  mail:
+    from: ${MAIL_FROM:Expense Tracker <no-reply@expense-tracker.local>}
+  rate-limit:
+    auth-per-minute: ${AUTH_RATE_LIMIT_PER_MINUTE:20}
+  auth:
+    # Local development secret only. Production must set JWT_SECRET (32+ random bytes).
+    jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}
+    issuer: ${JWT_ISSUER:expense-tracker}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+    verify-email-ttl: 48h
+    reset-password-ttl: 30m
+    web-base-url: ${WEB_BASE_URL:http://localhost:3000}

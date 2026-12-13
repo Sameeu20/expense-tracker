@@ -27,6 +27,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # Catches every email the app sends; open http://localhost:8025 to read them.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
   core:
     build: ./core
     environment:
@@ -35,6 +42,11 @@ services:
       DB_PASSWORD: expense
       REDIS_HOST: redis
       CORS_ALLOWED_ORIGINS: http://localhost:3000
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
+      WEB_BASE_URL: http://localhost:3000
+      # Local only. Production needs its own random secret of 32+ bytes.
+      JWT_SECRET: local-docker-secret-change-me-0123456789
     ports:
       - "8080:8080"
     depends_on:
@@ -42,6 +54,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   web:
     build:
