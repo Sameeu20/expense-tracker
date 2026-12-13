@@ -1,45 +1,44 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AppNav } from "@/components/app-nav";
+import { Icon } from "@/components/icons";
 import { logoutAction } from "@/lib/actions";
 import { api } from "@/lib/api";
 import { readSession } from "@/lib/session";
 
-/** "Alerts" with the unread count; never breaks the page if the count can't be loaded. */
-async function AlertsLink() {
-  let count = 0;
+/** Unread alert count for the nav; never breaks the page if it can't be loaded. */
+async function unreadCount() {
   try {
     const { accessToken } = await readSession();
-    if (accessToken) count = (await api(accessToken).notifications.unreadCount()).count;
+    return accessToken ? (await api(accessToken).notifications.unreadCount()).count : 0;
   } catch {
-    count = 0;
+    return 0;
   }
-  return (
-    <Link href="/notifications" aria-label={count ? `Alerts, ${count} unread` : "Alerts"}>
-      Alerts{count > 0 && <span className="count-badge">{count > 99 ? "99+" : count}</span>}
-    </Link>
-  );
 }
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const unread = await unreadCount();
   return (
-    <>
-      <header className="topbar">
-        <Link href="/" className="brand">Expense Tracker</Link>
-        <nav>
-          <Link href="/">Dashboard</Link>
-          <Link href="/transactions">Transactions</Link>
-          <Link href="/budgets">Budgets</Link>
-          <Link href="/progress">Progress</Link>
-          <Link href="/reports">Reports</Link>
-          <Link href="/categories">Categories</Link>
-          <AlertsLink />
-          <Link href="/settings">Settings</Link>
-          <form action={logoutAction}>
-            <button type="submit" className="link-button">Sign out</button>
-          </form>
-        </nav>
-      </header>
+    <div className="app-shell">
+      <aside className="sidebar">
+        <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">₹</span>
+          <span>Expense Tracker</span>
+        </Link>
+        <Link href="/transactions/new" className="button sidebar-cta">
+          <Icon name="plus" /> Add expense
+        </Link>
+        <AppNav unread={unread} />
+        <form action={logoutAction} className="sidebar-foot">
+          <button type="submit" className="nav-link">
+            <Icon name="logout" /> <span>Sign out</span>
+          </button>
+        </form>
+      </aside>
       <main className="container">{children}</main>
-    </>
+      <Link href="/transactions/new" className="fab" aria-label="Add expense">
+        <Icon name="plus" width={26} height={26} />
+      </Link>
+    </div>
   );
 }
