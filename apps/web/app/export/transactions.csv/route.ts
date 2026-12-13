@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { apiBaseUrl } from "@/lib/api";
+import { redirectTo } from "@/lib/redirect";
 import { readSession } from "@/lib/session";
 
 /** Streams the CSV from the core API with the user's token, so the browser gets a normal file download. */
@@ -7,7 +8,7 @@ export async function GET(request: NextRequest) {
   const { accessToken } = await readSession();
   const here = `/export/transactions.csv${request.nextUrl.search}`;
   if (!accessToken) {
-    return NextResponse.redirect(new URL(`/auth/refresh?next=${encodeURIComponent(here)}`, request.url));
+    return redirectTo(`/auth/refresh?next=${encodeURIComponent(here)}`);
   }
   const params = new URLSearchParams();
   for (const key of ["from", "to"]) {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     cache: "no-store",
   });
   if (upstream.status === 401) {
-    return NextResponse.redirect(new URL(`/auth/refresh?next=${encodeURIComponent(here)}`, request.url));
+    return redirectTo(`/auth/refresh?next=${encodeURIComponent(here)}`);
   }
   if (!upstream.ok || !upstream.body) {
     return new NextResponse("Export failed. Please try again.", { status: 502 });
