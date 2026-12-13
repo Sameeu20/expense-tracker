@@ -228,6 +228,37 @@ export interface AppNotification {
   read: boolean;
 }
 
+export interface StreakToday {
+  day: string;
+  currency: string;
+  /** Fixed at the start of the day. */
+  allowance: string;
+  allowanceMinor: number;
+  spent: string;
+  spentMinor: number;
+  /** Negative when over today's allowance. */
+  left: string;
+  leftMinor: number;
+  onTrack: boolean;
+}
+
+export interface Progress {
+  streak: {
+    /** False until the user sets an overall budget. */
+    active: boolean;
+    current: number;
+    best: number;
+    freezes: number;
+    maxFreezes: number;
+    graceDays: number;
+    today: StreakToday | null;
+  };
+  xp: { total: number; level: number; levelName: string; levelStartXp: number; nextLevelXp: number };
+  /** Up to the last 30 days, oldest first. */
+  days: { day: string; result: "UNDER" | "OVER" | "FROZEN" | "OPEN"; allowance: string; spent: string }[];
+  recentXp: { reason: string; amount: number; day: string; createdAt: string }[];
+}
+
 function queryString(query: object) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -356,6 +387,8 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       update: (id: string, body: UpdateBudgetRequest) => request<BudgetProgress>("PUT", `/api/v1/budgets/${id}`, body),
       delete: (id: string) => request<void>("DELETE", `/api/v1/budgets/${id}`),
     },
+
+    progress: () => request<Progress>("GET", "/api/v1/progress"),
 
     notifications: {
       list: (unreadOnly = false) =>

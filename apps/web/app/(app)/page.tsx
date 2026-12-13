@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BudgetBar } from "@/components/budget-bar";
 import { ResendVerification } from "@/components/settings-forms";
+import { StreakCard } from "@/components/streak-card";
 import { api } from "@/lib/api";
 import { requireUser } from "@/lib/current-user";
 import { formatMoney } from "@/lib/format";
@@ -11,7 +12,8 @@ export const metadata: Metadata = { title: "Dashboard · Expense Tracker" };
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { user, accessToken } = await requireUser("/");
   const { welcome } = await searchParams;
-  const overview = await api(accessToken).budgets.overview();
+  const client = api(accessToken);
+  const [overview, progress] = await Promise.all([client.budgets.overview(), client.progress()]);
   const overall = overview.overall;
 
   return (
@@ -26,6 +28,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <ResendVerification />
         </section>
       )}
+
+      <StreakCard progress={progress} showLink />
 
       <section className="card">
         <h2>This month</h2>
@@ -64,8 +68,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link href="/budgets">set budgets</Link>.
         </p>
         <p className="muted">
-          Your under-budget streak and XP arrive in the next milestone. Your budget month starts on day{" "}
-          {user.monthStartDay}.
+          Your budget month starts on day {user.monthStartDay}. Change it in <Link href="/settings">settings</Link>.
         </p>
       </section>
     </>

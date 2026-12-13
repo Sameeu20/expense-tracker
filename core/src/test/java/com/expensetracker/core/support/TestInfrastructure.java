@@ -35,6 +35,8 @@ public class TestInfrastructure {
      * such as the rate-limit filter's Redis connection are created before a registrar bean would run.
      */
     static void registerProperties(DynamicPropertyRegistry registry) {
+        // Tests close streak days themselves, at the times they choose.
+        registry.add("app.gamification.scheduler-enabled", () -> "false");
         if (useExternalServers()) {
             registry.add("spring.datasource.url", () -> System.getenv("TEST_DB_URL"));
             registry.add("spring.datasource.username", () -> env("TEST_DB_USER", "expense"));
@@ -55,6 +57,12 @@ public class TestInfrastructure {
     @Primary
     RecordingMailer recordingMailer() {
         return new RecordingMailer();
+    }
+
+    @Bean
+    @Primary
+    MutableClock testClock() {
+        return new MutableClock();
     }
 
     private static String env(String name, String fallback) {
