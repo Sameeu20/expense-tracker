@@ -72,4 +72,13 @@ pnpm typecheck && pnpm build
 ## Roadmap
 
 Phase 1 (web MVP): M0 foundation, M1 auth, M2 transactions and categories, M3 budgets, M4 daily streak and XP, M5 dashboard.
+
+### How the streak works (M4)
+
+- With an overall budget, each day gets an allowance at the start of the day: what is left of the month's budget
+  divided by the days left. Raising the budget mid-day does not change today's allowance.
+- A day counts when spending is at or below its allowance (no-spend days count). Days close within 15 minutes of
+  local midnight (`StreakJob`); edits to the last 3 days re-evaluate them.
+- Every 7-day streak earns 50 XP and a freeze (hold at most 2); a freeze is used automatically on an over day.
+- XP: 10 per under-budget day, 30 for the first budget. Level n needs 100 × (n − 1)^1.5 XP.
 See the design doc for phases 2 to 4.

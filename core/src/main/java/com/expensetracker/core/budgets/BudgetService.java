@@ -87,6 +87,7 @@ class BudgetService {
                 currency.getCurrencyCode(), thresholds(request.alertThresholds()), clock.instant());
         // Flushed now: the threshold bookkeeping below writes with plain JDBC and references this row.
         budgets.saveAndFlush(budget);
+        events.publishEvent(new BudgetCreated(userId, budget.getId(), categoryId));
         return syncSilently(settings, budget);
     }
 
