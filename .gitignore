@@ -17,3 +17,4 @@ dist/
 .idea/
 .vscode/
 *.log
+dump.rdb

@@ -45,6 +45,130 @@ export interface UpdateProfileRequest {
   monthStartDay: number;
 }
 
+export type CategoryKind = "EXPENSE" | "INCOME" | "TRANSFER";
+
+export interface Category {
+  id: string;
+  parentId: string | null;
+  name: string;
+  kind: CategoryKind;
+  icon: string | null;
+  colour: string | null;
+  archived: boolean;
+}
+
+export interface CreateCategoryRequest {
+  name: string;
+  parentId?: string;
+  kind?: CategoryKind;
+  icon?: string;
+  colour?: string;
+}
+
+export interface UpdateCategoryRequest {
+  name: string;
+  icon?: string | null;
+  colour?: string | null;
+  archived: boolean;
+}
+
+export type RuleField = "MERCHANT" | "NOTE";
+export type RuleOperator = "CONTAINS" | "EQUALS" | "STARTS_WITH";
+
+export interface CategoryRule {
+  id: string;
+  categoryId: string;
+  matchField: RuleField;
+  operator: RuleOperator;
+  pattern: string;
+  priority: number;
+  createdAt: string;
+}
+
+export interface CreateRuleRequest {
+  categoryId: string;
+  pattern: string;
+  matchField?: RuleField;
+  operator?: RuleOperator;
+  priority?: number;
+}
+
+export type Direction = "DEBIT" | "CREDIT";
+export type PaymentMethod = "UPI" | "CARD" | "CASH" | "NET_BANKING" | "WALLET" | "OTHER";
+
+export interface Transaction {
+  id: string;
+  direction: Direction;
+  /** Decimal string, for example "1234.50". */
+  amount: string;
+  amountMinor: number;
+  currency: string;
+  /** ISO date, for example "2026-12-13". */
+  occurredOn: string;
+  merchant: string | null;
+  note: string | null;
+  category: { id: string; name: string; colour: string | null; parentId: string | null } | null;
+  paymentMethod: PaymentMethod;
+  source: "MANUAL" | "IMPORT" | "RECURRING";
+  createdAt: string;
+}
+
+export interface TransactionRequest {
+  direction: Direction;
+  amount: string;
+  currency?: string;
+  occurredOn: string;
+  merchant?: string;
+  note?: string;
+  /** Leave out to let the user's merchant rules choose. */
+  categoryId?: string;
+  paymentMethod?: PaymentMethod;
+}
+
+export interface TransactionTotals {
+  currency: string;
+  spent: string;
+  received: string;
+  spentMinor: number;
+  receivedMinor: number;
+  count: number;
+}
+
+export interface TransactionPage {
+  items: Transaction[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  totals: TransactionTotals[];
+}
+
+export interface TransactionQuery {
+  from?: string;
+  to?: string;
+  categoryId?: string[];
+  uncategorized?: boolean;
+  direction?: Direction;
+  paymentMethod?: PaymentMethod;
+  q?: string;
+  minAmount?: string;
+  maxAmount?: string;
+  page?: number;
+  size?: number;
+  sort?: "date_desc" | "date_asc" | "amount_desc" | "amount_asc";
+}
+
+function queryString(query: object) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === "") continue;
+    if (Array.isArray(value)) value.forEach((v) => params.append(key, String(v)));
+    else params.append(key, String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
 /** An RFC 9457 problem response from the API, with its stable `code`. */
 export class ApiError extends Error {
   constructor(
@@ -126,6 +250,33 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       changePassword: (currentPassword: string, newPassword: string) =>
         request<void>("POST", "/api/v1/me/password", { currentPassword, newPassword }),
       resendVerification: () => request<void>("POST", "/api/v1/me/resend-verification"),
+    },
+
+    categories: {
+      list: () => request<Category[]>("GET", "/api/v1/categories"),
+      create: (body: CreateCategoryRequest) => request<Category>("POST", "/api/v1/categories", body),
+      update: (id: string, body: UpdateCategoryRequest) => request<Category>("PUT", `/api/v1/categories/${id}`, body),
+      merge: (id: string, targetId: string) =>
+        request<Category>("POST", `/api/v1/categories/${id}/merge`, { targetId }),
+    },
+
+    rules: {
+      list: () => request<CategoryRule[]>("GET", "/api/v1/category-rules"),
+      create: (body: CreateRuleRequest) => request<CategoryRule>("POST", "/api/v1/category-rules", body),
+      delete: (id: string) => request<void>("DELETE", `/api/v1/category-rules/${id}`),
+    },
+
+    transactions: {
+      list: (query: TransactionQuery = {}) =>
+        request<TransactionPage>("GET", `/api/v1/transactions${queryString(query)}`),
+      get: (id: string) => request<Transaction>("GET", `/api/v1/transactions/${id}`),
+      create: (body: TransactionRequest) => request<Transaction>("POST", "/api/v1/transactions", body),
+      update: (id: string, body: TransactionRequest) =>
+        request<Transaction>("PUT", `/api/v1/transactions/${id}`, body),
+      delete: (id: string) => request<void>("DELETE", `/api/v1/transactions/${id}`),
+      restore: (id: string) => request<Transaction>("POST", `/api/v1/transactions/${id}/restore`),
+      applyRules: (onlyUncategorized = true) =>
+        request<{ updated: number }>("POST", `/api/v1/transactions/apply-rules?onlyUncategorized=${onlyUncategorized}`),
     },
   };
 }
