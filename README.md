@@ -39,11 +39,26 @@ Useful URLs once the core API runs:
 - OpenAPI spec: http://localhost:8080/api-docs
 - Swagger UI: http://localhost:8080/swagger-ui
 - Health: http://localhost:8080/actuator/health
+- Mailpit (emails sent by the app, when using Docker Compose): http://localhost:8025
+
+Without Docker Compose, emails such as verification links are written to the core API's log.
+
+## Authentication
+
+- The core API issues a 15-minute JWT access token and a 30-day refresh token. Refresh tokens rotate on every
+  use, are stored only as SHA-256 hashes, and reusing an old one revokes that whole session.
+- The web app keeps both tokens in httpOnly cookies set by its own server; browser JavaScript never sees them.
+  Server components that find only a refresh token redirect through `/auth/refresh`.
+- Login, signup, refresh and password-reset endpoints are rate limited per IP in Redis (20 per minute by default).
+- Set `JWT_SECRET` (32+ random bytes) and `SPRING_MAIL_HOST` in every real environment.
 
 ## Tests
 
 ```bash
-(cd core && ./mvnw verify)   # unit tests, module-boundary check, PostgreSQL integration test (needs Docker)
+(cd core && ./mvnw verify)   # unit tests, module-boundary check, API integration tests (need Docker)
+
+# No Docker? Point the integration tests at a local PostgreSQL and Redis instead:
+TEST_DB_URL=jdbc:postgresql://localhost:5432/expense_test (cd core && ./mvnw verify)
 pnpm typecheck && pnpm build
 ```
 
