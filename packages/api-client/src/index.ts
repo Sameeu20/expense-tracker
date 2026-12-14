@@ -399,13 +399,15 @@ export interface ApiClientOptions {
   accessToken?: string;
   /** Extra fetch options, for example `{ cache: "no-store" }` in Next.js. */
   init?: RequestInit;
+  /** Extra headers sent with every request, for example `X-Forwarded-For` from a server-side caller. */
+  headers?: Record<string, string>;
 }
 
 export function createApiClient(baseUrl: string, options: ApiClientOptions = {}) {
   const root = baseUrl.replace(/\/$/, "");
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = { ...options.headers, Accept: "application/json" };
     const multipart = typeof FormData !== "undefined" && body instanceof FormData;
     if (body !== undefined && !multipart) headers["Content-Type"] = "application/json";
     if (options.accessToken) headers.Authorization = `Bearer ${options.accessToken}`;

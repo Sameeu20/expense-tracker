@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { api } from "@/lib/api";
+import { authApi } from "@/lib/api";
 import { safeNext } from "@/lib/current-user";
 import { redirectTo } from "@/lib/redirect";
 import { clearSession, readSession, saveSession } from "@/lib/session";
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
 
   if (refreshToken) {
     try {
-      await saveSession(await api().auth.refresh(refreshToken));
+      await saveSession(await (await authApi()).auth.refresh(refreshToken));
       return redirectTo(next);
     } catch {
       // Expired, revoked or reused: fall through to a fresh sign-in.

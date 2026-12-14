@@ -1,0 +1,7 @@
+# Local development only: placeholder secrets so the app starts without any setup. Never use this profile on a
+# server. Without it, the app refuses to start until JWT_SECRET and INTEL_INTERNAL_TOKEN are set (SecretsCheck).
+app:
+  auth:
+    jwt-secret: ${JWT_SECRET:local-dev-only-secret-change-me-0123456789}
+  intel:
+    token: ${INTEL_INTERNAL_TOKEN:local-intel-token-change-me}

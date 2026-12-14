@@ -3,14 +3,14 @@
 import { ApiError } from "@expense-tracker/api-client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { api } from "./api";
+import { api, authApi } from "./api";
 import { safeNext } from "./current-user";
 import { field, toFormState, type FormState } from "./form";
 import { clearSession, readSession, saveSession } from "./session";
 
 export async function loginAction(_: FormState, formData: FormData): Promise<FormState> {
   try {
-    await saveSession(await api().auth.login(field(formData, "email"), field(formData, "password")));
+    await saveSession(await (await authApi()).auth.login(field(formData, "email"), field(formData, "password")));
   } catch (error) {
     return toFormState(error);
   }
@@ -19,7 +19,7 @@ export async function loginAction(_: FormState, formData: FormData): Promise<For
 
 export async function signupAction(_: FormState, formData: FormData): Promise<FormState> {
   try {
-    const tokens = await api().auth.signup({
+    const tokens = await (await authApi()).auth.signup({
       email: field(formData, "email"),
       password: field(formData, "password"),
       displayName: field(formData, "displayName"),
@@ -35,7 +35,7 @@ export async function logoutAction() {
   const { refreshToken } = await readSession();
   if (refreshToken) {
     try {
-      await api().auth.logout(refreshToken);
+      await (await authApi()).auth.logout(refreshToken);
     } catch {
       // Signing out locally still works if the API is unreachable.
     }
@@ -46,7 +46,7 @@ export async function logoutAction() {
 
 export async function forgotPasswordAction(_: FormState, formData: FormData): Promise<FormState> {
   try {
-    await api().auth.forgotPassword(field(formData, "email"));
+    await (await authApi()).auth.forgotPassword(field(formData, "email"));
   } catch (error) {
     return toFormState(error);
   }
@@ -59,7 +59,7 @@ export async function resetPasswordAction(_: FormState, formData: FormData): Pro
     return { fields: { confirmPassword: "Passwords do not match." } };
   }
   try {
-    await api().auth.resetPassword(field(formData, "token"), newPassword);
+    await (await authApi()).auth.resetPassword(field(formData, "token"), newPassword);
   } catch (error) {
     return toFormState(error);
   }

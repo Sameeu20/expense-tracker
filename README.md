@@ -51,7 +51,15 @@ Without Docker Compose, emails such as verification links are written to the cor
 - The web app keeps both tokens in httpOnly cookies set by its own server; browser JavaScript never sees them.
   Server components that find only a refresh token redirect through `/auth/refresh`.
 - Login, signup, refresh and password-reset endpoints are rate limited per IP in Redis (20 per minute by default).
-- Set `JWT_SECRET` (32+ random bytes) and `SPRING_MAIL_HOST` in every real environment.
+  The web app's server forwards each visitor's IP in `X-Forwarded-For`, taken from the right-most
+  `TRUSTED_PROXY_COUNT` entry it received (default 1: no proxy, or one proxy such as nginx in front of the web app).
+  The API trusts that header only from private network addresses, plus any listed in `TRUSTED_PROXIES` (a regex).
+- After 10 wrong passwords for one email within 15 minutes, sign-in for that email is blocked for the rest of
+  the window, from every IP (`ACCOUNT_LOCKED`). A correct password clears the count; a password reset lifts the lock.
+- Secrets: the API refuses to start without a real `JWT_SECRET` (32+ random bytes) and `INTEL_INTERNAL_TOKEN`;
+  the placeholders in this repo (containing `change-me`) are accepted only with the `dev` Spring profile, which
+  `./mvnw spring-boot:run`, the tests and Docker Compose use. The intel service likewise needs a real token unless
+  `INTEL_DEV_MODE=true`. Also set `SPRING_MAIL_HOST` in every real environment.
 
 ## Tests
 
