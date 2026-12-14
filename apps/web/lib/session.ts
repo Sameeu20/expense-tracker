@@ -15,7 +15,7 @@ const REFRESH_MAX_AGE = 60 * 60 * 24 * 30;
  * follows the request: COOKIE_SECURE=true|false forces it, otherwise it is on when the request (or the
  * proxy in front of us, via x-forwarded-proto) used https.
  */
-async function cookieOptions() {
+export async function cookieOptions() {
   const forced = process.env.COOKIE_SECURE;
   let secure: boolean;
   if (forced === "true" || forced === "false") {

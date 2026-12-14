@@ -61,6 +61,35 @@ Without Docker Compose, emails such as verification links are written to the cor
   `./mvnw spring-boot:run`, the tests and Docker Compose use. The intel service likewise needs a real token unless
   `INTEL_DEV_MODE=true`. Also set `SPRING_MAIL_HOST` in every real environment.
 
+### Sign in with Google
+
+"Continue with Google" appears on the sign-in and sign-up pages once Google is configured. The web app's server
+runs the OpenID Connect authorization code flow with PKCE (`/auth/google` → Google → `/auth/google/callback`),
+then sends Google's ID token to `POST /api/v1/auth/oauth/google`. The API checks the token's signature against
+Google's keys, the issuer, the audience (our client ids), expiry and the nonce, then signs the user in with our
+usual access and refresh tokens.
+
+- First sign-in creates an account with a verified email and no password; the user can set one in Settings.
+- A Google account is linked to an existing account with the same email only if Google says the email is
+  verified. If our copy of that email was never verified, its password is removed and all sessions signed out,
+  so someone who registered another person's email first cannot keep access.
+- Later sign-ins match on Google's stable account id (`sub`), not the email.
+
+Setup (once):
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of
+   type "Web application" (configure the consent screen first if asked: External, app name, your email).
+2. Add the authorized redirect URI `http://localhost:3000/auth/google/callback` (and your real domain's later).
+3. Put the values in a `.env` file at the repo root (it is git-ignored), then `docker compose up --build`:
+
+```bash
+GOOGLE_CLIENT_ID=1234-abc.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+```
+
+Outside Docker, the web app reads `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `WEB_BASE_URL`, and the API
+reads `GOOGLE_CLIENT_IDS` (comma-separated, so a mobile client id can be added later).
+
 ## Tests
 
 ```bash

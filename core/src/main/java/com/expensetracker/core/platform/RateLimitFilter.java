@@ -34,7 +34,8 @@ class RateLimitFilter extends OncePerRequestFilter {
             "/api/v1/auth/refresh",
             "/api/v1/auth/forgot-password",
             "/api/v1/auth/reset-password",
-            "/api/v1/auth/verify-email");
+            "/api/v1/auth/verify-email",
+            "/api/v1/auth/oauth/google");
 
     private static final Duration WINDOW = Duration.ofMinutes(1);
 

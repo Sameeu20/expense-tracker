@@ -42,11 +42,16 @@ final class AuthDtos {
                     message = "must be between 10 and 128 characters") String newPassword) {
     }
 
-    record DeleteAccountRequest(@NotBlank String password) {
+    /** {@code idToken} is the provider's OpenID Connect ID token; {@code nonce} the value the client sent with it. */
+    record OAuthLoginRequest(@NotBlank @Size(max = 8192) String idToken, @NotBlank @Size(max = 256) String nonce) {
+    }
+
+    /** {@code password} may be left out only by an account that has none (made through a sign-in provider). */
+    record DeleteAccountRequest(String password) {
     }
 
     record ChangePasswordRequest(
-            @NotBlank String currentPassword,
+            String currentPassword,
             @NotBlank @Size(min = PASSWORD_MIN, max = PASSWORD_MAX,
                     message = "must be between 10 and 128 characters") String newPassword) {
     }
@@ -70,7 +75,8 @@ final class AuthDtos {
             String baseCurrency,
             String timeZone,
             int monthStartDay,
-            Instant createdAt) {
+            Instant createdAt,
+            boolean hasPassword) {
 
         static ProfileResponse of(User user) {
             return new ProfileResponse(
@@ -81,7 +87,8 @@ final class AuthDtos {
                     user.getBaseCurrency(),
                     user.getTimeZone(),
                     user.getMonthStartDay(),
-                    user.getCreatedAt());
+                    user.getCreatedAt(),
+                    user.hasPassword());
         }
     }
 }

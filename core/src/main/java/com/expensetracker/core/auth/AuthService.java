@@ -33,6 +33,7 @@ class AuthService {
     private final ApplicationEventPublisher events;
     private final AuthProperties properties;
     private final LoginLockout lockout;
+    private final UserIdentityRepository identities;
     private final Clock clock;
 
     /** Compared against when the email is unknown, so a missing account takes as long as a wrong password. */
@@ -47,6 +48,7 @@ class AuthService {
             ApplicationEventPublisher events,
             AuthProperties properties,
             LoginLockout lockout,
+            UserIdentityRepository identities,
             Clock clock) {
         this.users = users;
         this.refreshTokens = refreshTokens;
@@ -56,6 +58,7 @@ class AuthService {
         this.events = events;
         this.properties = properties;
         this.lockout = lockout;
+        this.identities = identities;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode(SecureTokens.newToken());
     }
@@ -78,13 +81,57 @@ class AuthService {
         String normalized = normalizeEmail(email);
         lockout.checkAllowed(normalized);
         User user = users.findByEmail(normalized).orElse(null);
-        String hash = user == null ? dummyHash : user.getPasswordHash();
-        if (!passwordEncoder.matches(password, hash) || user == null) {
+        boolean hasPassword = user != null && user.hasPassword();
+        String hash = hasPassword ? user.getPasswordHash() : dummyHash;
+        if (!passwordEncoder.matches(password, hash) || !hasPassword) {
             lockout.recordFailure(normalized);
             throw invalidCredentials();
         }
         lockout.clear(normalized);
         return issueTokens(user, UUID.randomUUID(), userAgent, clock.instant());
+    }
+
+    /**
+     * Signs in with a provider account the verifier has vouched for, creating the user on first use.
+     *
+     * <p>A provider account that is not linked yet is linked to the user with the same email, but only when the
+     * provider says it verified that email. If our copy of that email was never verified, someone else may have
+     * registered it with a password of their own (account pre-hijacking), so that password is removed and every
+     * session signed out: the real owner keeps the account and can set a password later.
+     */
+    @Transactional
+    TokenResponse loginWithProvider(IdTokenVerifier.VerifiedIdentity identity, String provider, String userAgent) {
+        Instant now = clock.instant();
+        var linked = identities.findByProviderAndSubject(provider, identity.subject());
+        if (linked.isPresent()) {
+            UserIdentity existing = linked.get();
+            existing.signedIn(identity.email(), now);
+            return issueTokens(requireUser(existing.getUserId()), UUID.randomUUID(), userAgent, now);
+        }
+        if (identity.email() == null || !identity.emailVerified()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "PROVIDER_EMAIL_UNVERIFIED",
+                    "That account has no verified email address, so it cannot be used to sign in.");
+        }
+        String email = normalizeEmail(identity.email());
+        User user = users.findByEmail(email).orElse(null);
+        if (user == null) {
+            user = users.save(new User(email, null, displayNameFor(identity, email), now));
+            user.markEmailVerified(now);
+            events.publishEvent(new UserRegistered(user.getId()));
+        } else if (!user.isEmailVerified()) {
+            user.changePassword(null, now);
+            refreshTokens.revokeAllForUser(user.getId(), now);
+            user.markEmailVerified(now);
+        }
+        identities.save(new UserIdentity(user.getId(), provider, identity.subject(), email, now));
+        return issueTokens(user, UUID.randomUUID(), userAgent, now);
+    }
+
+    private static String displayNameFor(IdTokenVerifier.VerifiedIdentity identity, String email) {
+        String name = identity.name() == null || identity.name().isBlank()
+                ? email.substring(0, email.indexOf('@'))
+                : identity.name().trim();
+        return name.length() > 80 ? name.substring(0, 80) : name;
     }
 
     /**
@@ -153,10 +200,11 @@ class AuthService {
         lockout.clear(user.getEmail());
     }
 
+    /** An account without a password (made through a sign-in provider) sets its first one without a current one. */
     @Transactional
     void changePassword(UUID userId, String currentPassword, String newPassword) {
         User user = requireUser(userId);
-        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+        if (user.hasPassword() && !passwordMatches(currentPassword, user)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "The current password is not correct.");
         }
         Instant now = clock.instant();
@@ -171,7 +219,7 @@ class AuthService {
     @Transactional
     void deleteAccount(UUID userId, String password) {
         User user = requireUser(userId);
-        if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+        if (user.hasPassword() && !passwordMatches(password, user)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "WRONG_PASSWORD", "The password is not correct.");
         }
         users.delete(user);
@@ -241,6 +289,10 @@ class AuthService {
                         "This link is invalid or has expired."));
         token.markUsed(now);
         return token;
+    }
+
+    private boolean passwordMatches(String raw, User user) {
+        return raw != null && !raw.isEmpty() && passwordEncoder.matches(raw, user.getPasswordHash());
     }
 
     private User requireUser(UUID userId) {

@@ -16,7 +16,7 @@ export default async function SettingsPage() {
       </section>
       <section className="card">
         <h2>Password</h2>
-        <ChangePasswordForm />
+        <ChangePasswordForm hasPassword={user.hasPassword} />
       </section>
       <section className="card">
         <h2>Your data</h2>
@@ -25,7 +25,7 @@ export default async function SettingsPage() {
       </section>
       <section className="card danger-zone">
         <h2>Delete account</h2>
-        <DeleteAccountForm />
+        <DeleteAccountForm hasPassword={user.hasPassword} />
       </section>
     </>
   );
