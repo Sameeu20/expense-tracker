@@ -38,7 +38,7 @@ export function ProfileForm({ user }: { user: Profile }) {
   );
 }
 
-export function DeleteAccountForm() {
+export function DeleteAccountForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, action] = useActionState(deleteAccountAction, initialFormState);
   return (
     <form action={action} className="form" noValidate>
@@ -48,8 +48,10 @@ export function DeleteAccountForm() {
         undone, so export your transactions first if you want to keep them.
       </p>
       <div className="row">
-        <Field label="Password" name="password" type="password" autoComplete="current-password" required
-          error={state.fields?.password} />
+        {hasPassword && (
+          <Field label="Password" name="password" type="password" autoComplete="current-password" required
+            error={state.fields?.password} />
+        )}
         <Field label="Type DELETE to confirm" name="confirm" autoComplete="off" required
           error={state.fields?.confirm} />
       </div>
@@ -58,18 +60,23 @@ export function DeleteAccountForm() {
   );
 }
 
-export function ChangePasswordForm() {
+/** Without a password yet (Google sign-up), this sets the first one and needs no current password. */
+export function ChangePasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, action] = useActionState(changePasswordAction, initialFormState);
   return (
     <form action={action} className="form" noValidate>
       <FormMessage state={state} />
-      <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password"
-        required error={state.fields?.currentPassword} />
+      {hasPassword ? (
+        <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password"
+          required error={state.fields?.currentPassword} />
+      ) : (
+        <p className="muted">You sign in with Google. Set a password if you also want to sign in with your email.</p>
+      )}
       <Field label="New password" name="newPassword" type="password" autoComplete="new-password" required
         minLength={10} error={state.fields?.newPassword} />
       <Field label="Confirm new password" name="confirmPassword" type="password" autoComplete="new-password"
         required error={state.fields?.confirmPassword} />
-      <SubmitButton pendingText="Saving…">Change password</SubmitButton>
+      <SubmitButton pendingText="Saving…">{hasPassword ? "Change password" : "Set password"}</SubmitButton>
       <p className="field-hint">You will be signed out on all devices.</p>
     </form>
   );

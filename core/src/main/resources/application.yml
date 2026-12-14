@@ -78,6 +78,10 @@ app:
     refresh-token-ttl: 30d
     verify-email-ttl: 48h
     reset-password-ttl: 30m
+    google:
+      # OAuth client ids whose Google ID tokens we accept (comma-separated: web now, mobile later). Empty turns
+      # Google sign-in off.
+      client-ids: ${GOOGLE_CLIENT_IDS:}
     # Sign-in for an email is blocked after this many wrong passwords within the window.
     lockout:
       max-failures: ${LOGIN_MAX_FAILURES:10}

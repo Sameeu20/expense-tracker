@@ -21,6 +21,8 @@ export interface Profile {
   timeZone: string;
   monthStartDay: number;
   createdAt: string;
+  /** False for an account made with Google sign-in that has not set a password yet. */
+  hasPassword: boolean;
 }
 
 export interface TokenResponse {
@@ -450,6 +452,9 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
       signup: (body: SignupRequest) => request<TokenResponse>("POST", "/api/v1/auth/signup", body),
       login: (email: string, password: string) =>
         request<TokenResponse>("POST", "/api/v1/auth/login", { email, password }),
+      /** Signs in, or signs up on first use, with a Google ID token and the nonce sent to Google. */
+      google: (idToken: string, nonce: string) =>
+        request<TokenResponse>("POST", "/api/v1/auth/oauth/google", { idToken, nonce }),
       refresh: (refreshToken: string) =>
         request<TokenResponse>("POST", "/api/v1/auth/refresh", { refreshToken }),
       logout: (refreshToken: string) => request<void>("POST", "/api/v1/auth/logout", { refreshToken }),
@@ -462,11 +467,12 @@ export function createApiClient(baseUrl: string, options: ApiClientOptions = {})
     me: {
       get: () => request<Profile>("GET", "/api/v1/me"),
       update: (body: UpdateProfileRequest) => request<Profile>("PATCH", "/api/v1/me", body),
-      changePassword: (currentPassword: string, newPassword: string) =>
+      /** Leave currentPassword empty only when the account has no password yet. */
+      changePassword: (currentPassword: string | undefined, newPassword: string) =>
         request<void>("POST", "/api/v1/me/password", { currentPassword, newPassword }),
       resendVerification: () => request<void>("POST", "/api/v1/me/resend-verification"),
       /** Permanently deletes the account and all of its data. */
-      deleteAccount: (password: string) => request<void>("POST", "/api/v1/me/delete", { password }),
+      deleteAccount: (password?: string) => request<void>("POST", "/api/v1/me/delete", { password }),
     },
 
     categories: {

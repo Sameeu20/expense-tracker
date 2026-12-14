@@ -22,9 +22,19 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final AuthService auth;
+    private final GoogleIdTokenVerifier google;
 
-    AuthController(AuthService auth) {
+    AuthController(AuthService auth, GoogleIdTokenVerifier google) {
         this.auth = auth;
+        this.google = google;
+    }
+
+    /** Signs in, or signs up on first use, with a Google ID token the client got through OpenID Connect. */
+    @PostMapping("/oauth/google")
+    TokenResponse google(@Valid @RequestBody AuthDtos.OAuthLoginRequest request,
+            @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        var identity = google.verify(request.idToken(), request.nonce());
+        return auth.loginWithProvider(identity, google.provider(), userAgent);
     }
 
     @PostMapping("/signup")

@@ -93,7 +93,7 @@ export async function changePasswordAction(_: FormState, formData: FormData): Pr
   const { accessToken } = await readSession();
   if (!accessToken) redirect("/auth/refresh?next=/settings");
   try {
-    await api(accessToken).me.changePassword(field(formData, "currentPassword"), newPassword);
+    await api(accessToken).me.changePassword(field(formData, "currentPassword") || undefined, newPassword);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) redirect("/auth/refresh?next=/settings");
     return toFormState(error);
@@ -121,7 +121,7 @@ export async function deleteAccountAction(_: FormState, formData: FormData): Pro
   const { accessToken } = await readSession();
   if (!accessToken) redirect("/auth/refresh?next=/settings");
   try {
-    await api(accessToken).me.deleteAccount(field(formData, "password"));
+    await api(accessToken).me.deleteAccount(field(formData, "password") || undefined);
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) redirect("/auth/refresh?next=/settings");
     return toFormState(error);

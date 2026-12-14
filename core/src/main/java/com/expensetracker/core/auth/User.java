@@ -17,7 +17,8 @@ class User {
     @Column(nullable = false)
     private String email;
 
-    @Column(name = "password_hash", nullable = false)
+    /** Null for an account made through a sign-in provider until the user sets a password. */
+    @Column(name = "password_hash")
     private String passwordHash;
 
     @Column(name = "display_name", nullable = false)
@@ -67,6 +68,10 @@ class User {
 
     String getPasswordHash() {
         return passwordHash;
+    }
+
+    boolean hasPassword() {
+        return passwordHash != null;
     }
 
     String getDisplayName() {
