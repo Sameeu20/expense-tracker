@@ -45,7 +45,9 @@ services:
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"
       WEB_BASE_URL: http://localhost:3000
-      # Local only. Production needs its own random secret of 32+ bytes.
+      # Local only: the dev profile allows these placeholder secrets. A server must not use it, and needs its
+      # own random JWT_SECRET (32+ bytes) and INTEL_INTERNAL_TOKEN, or the API refuses to start.
+      SPRING_PROFILES_ACTIVE: dev
       JWT_SECRET: local-docker-secret-change-me-0123456789
       INTEL_BASE_URL: http://intel:8090
       INTEL_INTERNAL_TOKEN: local-intel-token-change-me
@@ -65,7 +67,8 @@ services:
   intel:
     build: ./intel
     environment:
-      # Local only. Production needs its own random token, shared with the core API.
+      # Local only. Production needs its own random token, shared with the core API, and no INTEL_DEV_MODE.
+      INTEL_DEV_MODE: "true"
       INTEL_INTERNAL_TOKEN: local-intel-token-change-me
     ports:
       - "8090:8090"   # http://localhost:8090/docs

@@ -2,18 +2,26 @@
 
 import hmac
 import json
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from .config import settings
+from .config import check_secrets, settings
 from .models import PatternsRequest, PatternsResult, StatementResult
 from .patterns import find_patterns
 from .pdf_text import StatementError
 from .statements import read_statement
 
-app = FastAPI(title="Expense Tracker intel", version="0.1.0",
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    check_secrets(settings)
+    yield
+
+
+app = FastAPI(lifespan=lifespan, title="Expense Tracker intel", version="0.1.0",
               description="Reads bank statement PDFs and finds spending patterns. No AI: plain rules and statistics.")
 
 

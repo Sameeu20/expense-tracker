@@ -166,6 +166,43 @@ class AuthFlowIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
+    void tooManyWrongPasswordsLockTheAccountFromEveryIpUntilAReset() {
+        String email = uniqueEmail();
+        signup(email);
+        Map<String, String> wrong = Map.of("email", email, "password", "wrong password!");
+        for (int i = 0; i < 10; i++) {
+            assertThat(new ApiClient(port).post("/api/v1/auth/login", wrong).status().value()).isEqualTo(401);
+        }
+
+        Response locked = new ApiClient(port).post("/api/v1/auth/login", Map.of("email", email, "password", PASSWORD));
+        assertThat(locked.status().value()).isEqualTo(429);
+        assertThat(locked.string("code")).isEqualTo("ACCOUNT_LOCKED");
+
+        api.post("/api/v1/auth/forgot-password", Map.of("email", email));
+        String newPassword = "a brand new passphrase";
+        api.post("/api/v1/auth/reset-password", Map.of("token", mailer.lastTokenTo(email), "newPassword", newPassword));
+        assertThat(api.post("/api/v1/auth/login", Map.of("email", email, "password", newPassword)).status().value())
+                .as("a password reset lifts the lock")
+                .isEqualTo(200);
+    }
+
+    @Test
+    void aCorrectPasswordClearsEarlierFailures() {
+        String email = uniqueEmail();
+        signup(email);
+        Map<String, String> wrong = Map.of("email", email, "password", "wrong password!");
+        Map<String, String> right = Map.of("email", email, "password", PASSWORD);
+        for (int i = 0; i < 9; i++) {
+            api.post("/api/v1/auth/login", wrong);
+        }
+        assertThat(api.post("/api/v1/auth/login", right).status().value()).isEqualTo(200);
+        for (int i = 0; i < 9; i++) {
+            api.post("/api/v1/auth/login", wrong);
+        }
+        assertThat(new ApiClient(port).post("/api/v1/auth/login", right).status().value()).isEqualTo(200);
+    }
+
+    @Test
     void profileSettingsCanBeUpdatedAndAreValidated() {
         String access = signup(uniqueEmail()).string("accessToken");
 

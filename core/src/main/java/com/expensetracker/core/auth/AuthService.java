@@ -32,6 +32,7 @@ class AuthService {
     private final JwtEncoder jwtEncoder;
     private final ApplicationEventPublisher events;
     private final AuthProperties properties;
+    private final LoginLockout lockout;
     private final Clock clock;
 
     /** Compared against when the email is unknown, so a missing account takes as long as a wrong password. */
@@ -45,6 +46,7 @@ class AuthService {
             JwtEncoder jwtEncoder,
             ApplicationEventPublisher events,
             AuthProperties properties,
+            LoginLockout lockout,
             Clock clock) {
         this.users = users;
         this.refreshTokens = refreshTokens;
@@ -53,6 +55,7 @@ class AuthService {
         this.jwtEncoder = jwtEncoder;
         this.events = events;
         this.properties = properties;
+        this.lockout = lockout;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode(SecureTokens.newToken());
     }
@@ -72,11 +75,15 @@ class AuthService {
 
     @Transactional
     TokenResponse login(String email, String password, String userAgent) {
-        User user = users.findByEmail(normalizeEmail(email)).orElse(null);
+        String normalized = normalizeEmail(email);
+        lockout.checkAllowed(normalized);
+        User user = users.findByEmail(normalized).orElse(null);
         String hash = user == null ? dummyHash : user.getPasswordHash();
         if (!passwordEncoder.matches(password, hash) || user == null) {
+            lockout.recordFailure(normalized);
             throw invalidCredentials();
         }
+        lockout.clear(normalized);
         return issueTokens(user, UUID.randomUUID(), userAgent, clock.instant());
     }
 
@@ -143,6 +150,7 @@ class AuthService {
         user.changePassword(passwordEncoder.encode(newPassword), now);
         user.markEmailVerified(now);
         refreshTokens.revokeAllForUser(user.getId(), now);
+        lockout.clear(user.getEmail());
     }
 
     @Transactional

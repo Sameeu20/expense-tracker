@@ -1,7 +1,7 @@
 import { ApiError } from "@expense-tracker/api-client";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { authApi } from "@/lib/api";
 
 export const metadata: Metadata = { title: "Verify email · Expense Tracker" };
 
@@ -12,7 +12,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
 
   if (token) {
     try {
-      await api().auth.verifyEmail(token);
+      await (await authApi()).auth.verifyEmail(token);
       verified = true;
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
